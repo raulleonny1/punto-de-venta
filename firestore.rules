@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && userDoc().role == 'admin';
+    }
+
+    function isCashierOrAdmin() {
+      return signedIn() && (userDoc().role == 'admin' || userDoc().role == 'cashier');
+    }
+
+    function isStaff() {
+      return signedIn() &&
+        (userDoc().role == 'admin'
+          || userDoc().role == 'cashier'
+          || userDoc().role == 'seller');
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+
+      match /seats/{seatId} {
+        allow read: if isStaff();
+        allow create, update: if isCashierOrAdmin();
+        allow delete: if isAdmin();
+      }
+    }
+
+    match /sales/{saleId} {
+      allow read: if isCashierOrAdmin()
+        || (isStaff()
+          && (resource.data.sellerId == request.auth.uid
+            || resource.data.cashierId == request.auth.uid));
+
+      allow create: if isStaff() && (
+        (request.resource.data.status == 'pending'
+          && request.resource.data.sellerId == request.auth.uid)
+        || (request.resource.data.status == 'paid'
+          && request.resource.data.cashierId == request.auth.uid)
+      );
+
+      allow update: if isCashierOrAdmin();
+      allow delete: if isAdmin();
+    }
+  }
+}

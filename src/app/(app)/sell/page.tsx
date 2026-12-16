@@ -1,0 +1,200 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { BarcodeScanner } from "@/components/BarcodeScanner";
+import { CartSheet } from "@/components/CartSheet";
+import { useAuth } from "@/context/AuthContext";
+import { useCart } from "@/context/CartContext";
+import { formatMoney } from "@/lib/format";
+import { findProductByCode, listProducts } from "@/lib/products";
+import type { Product } from "@/lib/types";
+
+export default function SellPage() {
+  const { profile } = useAuth();
+  const { addProduct, count, total } = useCart();
+  const [products, setProducts] = useState<Product[]>([]);
+  const [code, setCode] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [flash, setFlash] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [receiptId, setReceiptId] = useState<string | null>(null);
+  const [ticketCode, setTicketCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    void listProducts(true)
+      .then(setProducts)
+      .catch(() => setProducts([]));
+  }, []);
+
+  const lookup = useCallback(
+    async (raw: string) => {
+      const value = raw.trim();
+      if (!value) return;
+      setMessage(null);
+      try {
+        const product = await findProductByCode(value);
+        if (!product || !product.active) {
+          setMessage("No encontrado. Prueba otro código o número.");
+          return;
+        }
+        addProduct(product);
+        setFlash(true);
+        setTimeout(() => setFlash(false), 700);
+        setMessage(`+ ${product.name}`);
+        setCode("");
+      } catch {
+        setMessage("Error al buscar. Revisa Firebase.");
+      }
+    },
+    [addProduct],
+  );
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void lookup(code);
+  }
+
+  return (
+    <div className="px-5 pt-8">
+      <header className="animate-rise mb-6">
+        <p className="text-xs font-bold uppercase tracking-[0.22em] text-ink-muted">
+          Hola, {profile?.name ?? "cajero"}
+        </p>
+        <h1 className="mt-1 font-display text-4xl text-ink">Vender</h1>
+      </header>
+
+      <form
+        onSubmit={onSubmit}
+        className={`animate-rise mb-4 rounded-3xl border border-line bg-bg-elevated p-3 ${
+          flash ? "animate-scan" : ""
+        }`}
+      >
+        <label className="mb-2 block px-1 text-xs font-bold uppercase tracking-wider text-ink-muted">
+          Código de barras o número
+        </label>
+        <div className="flex gap-2">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            inputMode="numeric"
+            placeholder="Escanear o escribir…"
+            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 outline-none ring-accent focus:ring-2"
+          />
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="rounded-2xl bg-ink px-4 font-semibold text-white"
+            aria-label="Abrir cámara"
+          >
+            Cam
+          </button>
+          <button
+            type="submit"
+            className="rounded-2xl bg-accent px-4 font-semibold text-white"
+          >
+            OK
+          </button>
+        </div>
+        {message ? (
+          <p className="mt-2 px-1 text-sm font-medium text-accent">{message}</p>
+        ) : null}
+      </form>
+
+      <section className="animate-rise">
+        <div className="mb-3 flex items-end justify-between">
+          <h2 className="font-display text-2xl text-ink">Catálogo rápido</h2>
+          <span className="text-xs font-semibold text-ink-muted">
+            {products.length} activos
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {products.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                addProduct(p);
+                setFlash(true);
+                setTimeout(() => setFlash(false), 700);
+                setMessage(`+ ${p.name}`);
+              }}
+              className="rounded-3xl border border-line bg-bg-elevated p-4 text-left transition active:scale-[0.98]"
+            >
+              <p className="line-clamp-2 min-h-[2.5rem] font-semibold text-ink">
+                {p.name}
+              </p>
+              <p className="mt-3 font-display text-xl text-accent">
+                {formatMoney(p.price)}
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Stock {p.stock}
+                {p.sku || p.barcode ? ` · ${p.sku || p.barcode}` : ""}
+              </p>
+            </button>
+          ))}
+        </div>
+        {products.length === 0 ? (
+          <p className="py-10 text-center text-sm text-ink-muted">
+            Aún no hay productos. Agrégalos en Catálogo.
+          </p>
+        ) : null}
+      </section>
+
+      {count > 0 ? (
+        <button
+          type="button"
+          onClick={() => setCartOpen(true)}
+          className="fixed bottom-[5.5rem] left-1/2 z-30 flex w-[calc(100%-2.5rem)] max-w-[390px] -translate-x-1/2 items-center justify-between rounded-2xl bg-accent px-5 py-4 text-white shadow-lg shadow-accent/30"
+        >
+          <span className="font-semibold">{count} en carrito</span>
+          <span className="font-display text-xl">{formatMoney(total)}</span>
+        </button>
+      ) : null}
+
+      {receiptId ? (
+        <div className="fixed inset-x-0 top-4 z-40 mx-auto w-[calc(100%-2rem)] max-w-[400px] animate-rise rounded-2xl bg-ink px-4 py-3 text-sm text-white">
+          Venta {receiptId.slice(0, 8)} registrada
+          <button
+            type="button"
+            className="ml-3 font-semibold underline"
+            onClick={() => setReceiptId(null)}
+          >
+            OK
+          </button>
+        </div>
+      ) : null}
+
+      {ticketCode ? (
+        <div className="fixed inset-x-0 top-4 z-40 mx-auto w-[calc(100%-2rem)] max-w-[400px] animate-rise rounded-2xl bg-ink px-4 py-3 text-sm text-white">
+          Enviado a caja · ticket{" "}
+          <span className="font-mono font-bold tracking-wider">{ticketCode}</span>
+          <button
+            type="button"
+            className="ml-3 font-semibold underline"
+            onClick={() => setTicketCode(null)}
+          >
+            OK
+          </button>
+        </div>
+      ) : null}
+
+      {scannerOpen ? (
+        <BarcodeScanner
+          onClose={() => setScannerOpen(false)}
+          onScan={(value) => {
+            setScannerOpen(false);
+            void lookup(value);
+          }}
+        />
+      ) : null}
+
+      <CartSheet
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        onSold={(id) => setReceiptId(id)}
+        onSentToCashier={(code) => setTicketCode(code)}
+      />
+    </div>
+  );
+}

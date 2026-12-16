@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f3f4f6;
+  --bg-elevated: #ffffff;
+  --ink: #0f172a;
+  --ink-muted: #64748b;
+  --accent: #7f1d1d;
+  --accent-soft: #fef2f2;
+  --accent-deep: #450a0a;
+  --line: #e2e8f0;
+  --success: #166534;
+  --warning: #a16207;
+  --seat-free: #0f172a;
+  --seat-selected: #7f1d1d;
+  --seat-sold: #cbd5e1;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-deep: var(--accent-deep);
+  --color-line: var(--line);
+  --color-seat-sold: var(--seat-sold);
+  --font-sans: var(--font-manrope);
+  --font-display: var(--font-fraunces);
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-manrope), system-ui, sans-serif;
+  overscroll-behavior: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulse-scan {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(127, 29, 29, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(127, 29, 29, 0);
+  }
+}
+
+@keyframes seat-pop {
+  0% {
+    transform: scale(0.86);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.45s ease-out both;
+}
+
+.animate-scan {
+  animation: pulse-scan 1.4s ease-out;
+}
+
+.animate-seat {
+  animation: seat-pop 0.28s ease-out;
+}
+
+.mobile-shell {
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  background:
+    radial-gradient(120% 60% at 50% -10%, rgba(127, 29, 29, 0.12), transparent 55%),
+    linear-gradient(180deg, #f8fafc 0%, var(--bg) 40%, #eef1f5 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.stage-curtain {
+  background:
+    linear-gradient(90deg, transparent, rgba(127, 29, 29, 0.08), transparent),
+    linear-gradient(180deg, #7f1d1d 0%, #450a0a 100%);
+}
+
+.safe-bottom {
+  padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}

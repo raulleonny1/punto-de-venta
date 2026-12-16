@@ -1,0 +1,105 @@
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print,
+  nav {
+    display: none !important;
+  }
+
+  .mobile-shell,
+  .safe-bottom {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .label-sheet {
+    width: 210mm;
+    height: 297mm;
+    display: grid;
+    grid-template-columns: 105mm 105mm;
+    grid-template-rows: repeat(8, 37.125mm);
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .label-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .label-cell {
+    width: 105mm;
+    height: 37.125mm;
+    box-sizing: border-box;
+    overflow: hidden;
+    border: 0.15mm dashed #ccc;
+  }
+
+  .label-inner {
+    height: 100%;
+    padding: 2.5mm 3mm 2mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .label-name {
+    margin: 0;
+    font-size: 11pt;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #0f172a;
+    max-height: 2.4em;
+    overflow: hidden;
+  }
+
+  .label-price {
+    margin: 0;
+    font-size: 12pt;
+    font-weight: 700;
+    color: #7f1d1d;
+  }
+
+  .label-code-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .label-barcode {
+    width: 90mm !important;
+    max-height: 10mm;
+  }
+
+  .label-code-text {
+    margin: 0.5mm 0 0;
+    font-size: 8pt;
+    letter-spacing: 0.04em;
+    font-family: ui-monospace, monospace;
+    color: #0f172a;
+  }
+}
+
+@media screen {
+  .print-only {
+    display: none;
+  }
+}
