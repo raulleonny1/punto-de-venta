@@ -72,7 +72,7 @@ export default function CatalogPage() {
                   href="/labels"
                   className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
                 >
-                  Etiquetas
+                  Imprimir
                 </Link>
               </>
             ) : null}

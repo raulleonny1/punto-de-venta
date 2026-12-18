@@ -57,7 +57,7 @@ export default function MorePage() {
               href="/labels"
               className="block rounded-2xl border border-accent/30 bg-accent-soft px-4 py-4 font-semibold text-accent"
             >
-              Imprimir etiquetas A4
+              Imprimir
             </Link>
           </li>
         ) : null}
