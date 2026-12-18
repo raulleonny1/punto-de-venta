@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { listCategories } from "@/lib/catalog";
 import { formatMoney, productDeal } from "@/lib/format";
+import { productImageSrc } from "@/lib/productImages";
 import { listProducts } from "@/lib/products";
 import type { Category, Product } from "@/lib/types";
 
@@ -17,16 +18,27 @@ export default function CatalogPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void Promise.all([listProducts(), listCategories(true)])
-      .then(([items, cats]) => {
-        setProducts(items);
-        setCategories(cats);
+    let cancelled = false;
+    void listProducts()
+      .then((items) => {
+        if (!cancelled) setProducts(items);
       })
       .catch(() => {
-        setProducts([]);
-        setCategories([]);
+        if (!cancelled) setProducts([]);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    void listCategories(true)
+      .then((cats) => {
+        if (!cancelled) setCategories(cats);
+      })
+      .catch(() => {
+        if (!cancelled) setCategories([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -177,10 +189,10 @@ function ProductRow({
   return (
     <>
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        {product.imageUrl ? (
+        {productImageSrc(product) ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={product.imageUrl}
+            src={productImageSrc(product)}
             alt=""
             className="h-14 w-14 shrink-0 rounded-2xl object-cover"
           />

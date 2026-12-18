@@ -1,21 +1,26 @@
-/** Comprime una foto a JPEG liviano para guardarla en Firestore (sin Storage). */
-const MAX_EDGE = 900;
-const MAX_BYTES = 700_000; // margen bajo el límite de 1 MB del documento
-const QUALITIES = [0.72, 0.58, 0.45, 0.35];
+/** Miniatura JPEG liviana para Firestore (sin Storage). */
+const MAX_EDGE = 320;
+const MAX_BYTES = 45_000;
+const QUALITIES = [0.62, 0.5, 0.4, 0.32, 0.24];
 
-function loadImage(file: File): Promise<HTMLImageElement> {
+function loadImage(src: string | File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
     const img = new Image();
+    let objectUrl: string | null = null;
     img.onload = () => {
-      URL.revokeObjectURL(url);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       resolve(img);
     };
     img.onerror = () => {
-      URL.revokeObjectURL(url);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
       reject(new Error("No se pudo leer la imagen."));
     };
-    img.src = url;
+    if (typeof src === "string") {
+      img.src = src;
+    } else {
+      objectUrl = URL.createObjectURL(src);
+      img.src = objectUrl;
+    }
   });
 }
 
@@ -44,16 +49,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-/**
- * Redimensiona y comprime la foto a un data URL JPEG.
- * Sirve para `<img src>` y se guarda en el campo imageUrl de Firestore.
- */
-export async function compressProductImage(file: File): Promise<string> {
-  if (!file.type.startsWith("image/") && file.type !== "") {
-    throw new Error("Solo se permiten imágenes (JPG, PNG, WEBP…).");
-  }
-
-  const img = await loadImage(file);
+async function compressFromImage(img: HTMLImageElement): Promise<string> {
   const scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
   const width = Math.max(1, Math.round(img.width * scale));
   const height = Math.max(1, Math.round(img.height * scale));
@@ -80,4 +76,30 @@ export async function compressProductImage(file: File): Promise<string> {
   }
 
   return blobToDataUrl(blob);
+}
+
+/** Comprime un archivo a miniatura para listas rápidas. */
+export async function compressProductImage(file: File): Promise<string> {
+  if (!file.type.startsWith("image/") && file.type !== "") {
+    throw new Error("Solo se permiten imágenes (JPG, PNG, WEBP…).");
+  }
+  return compressFromImage(await loadImage(file));
+}
+
+/** Recomprime un data URL / URL existente a miniatura. */
+export async function recompressDataUrl(dataUrl: string): Promise<string> {
+  return compressFromImage(await loadImage(dataUrl));
+}
+
+/** Imagen a mostrar en listas (miniatura preferida). */
+export function productImageSrc(product: {
+  imageThumb?: string;
+  imageUrl?: string;
+}): string | undefined {
+  if (product.imageThumb) return product.imageThumb;
+  // Evita pintar fotos enormes viejas en listas (trababan el teléfono)
+  if (product.imageUrl && product.imageUrl.length < 80_000) {
+    return product.imageUrl;
+  }
+  return undefined;
 }

@@ -37,7 +37,10 @@ export type Product = {
   stock: number;
   barcode?: string;
   sku?: string;
+  /** @deprecated Prefer imageThumb; puede ser pesado */
   imageUrl?: string;
+  /** Miniatura liviana para listas */
+  imageThumb?: string;
   description?: string;
   categoryId?: string;
   categoryName?: string;

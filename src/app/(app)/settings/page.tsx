@@ -15,6 +15,7 @@ import {
 } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
 import { getDb, getFirebaseAuth } from "@/lib/firebase";
+import { slimHeavyProductImages } from "@/lib/products";
 import type { AppUser, UserRole } from "@/lib/types";
 
 export default function SettingsPage() {
@@ -25,6 +26,7 @@ export default function SettingsPage() {
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<UserRole>("cashier");
   const [busy, setBusy] = useState(false);
+  const [slimBusy, setSlimBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -172,6 +174,38 @@ export default function SettingsPage() {
           {busy ? "Creando…" : "Crear usuario"}
         </button>
       </form>
+
+      <div className="mb-8 rounded-3xl border border-line bg-bg-elevated p-4">
+        <h2 className="font-display text-2xl text-ink">Acelerar catálogo</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          Si Vender o Catálogo van lentos, esto reduce fotos pesadas a
+          miniaturas. Puede tardar un minuto la primera vez.
+        </p>
+        <button
+          type="button"
+          disabled={slimBusy}
+          onClick={() => {
+            setSlimBusy(true);
+            setMessage(null);
+            setError(null);
+            void slimHeavyProductImages()
+              .then((n) =>
+                setMessage(
+                  n > 0
+                    ? `Listo: se optimizaron ${n} producto(s).`
+                    : "No había fotos pesadas que limpiar.",
+                ),
+              )
+              .catch(() =>
+                setError("No se pudo optimizar. Revisa reglas de Firebase."),
+              )
+              .finally(() => setSlimBusy(false));
+          }}
+          className="mt-4 w-full rounded-2xl bg-accent py-3.5 font-bold text-white disabled:opacity-60"
+        >
+          {slimBusy ? "Optimizando…" : "Optimizar fotos del catálogo"}
+        </button>
+      </div>
 
       <h2 className="mb-3 font-display text-2xl text-ink">Usuarios</h2>
       <ul className="space-y-2">

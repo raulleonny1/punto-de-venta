@@ -7,6 +7,7 @@ import { TicketCodeModal } from "@/components/TicketCodeModal";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { formatMoney, productDeal } from "@/lib/format";
+import { productImageSrc } from "@/lib/productImages";
 import { findProductByCode, listProducts } from "@/lib/products";
 import type { Product } from "@/lib/types";
 
@@ -14,6 +15,7 @@ export default function SellPage() {
   const { profile, isSeller, canCharge } = useAuth();
   const { addProduct, count, total } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
+  const [loadingProducts, setLoadingProducts] = useState(true);
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
@@ -23,9 +25,20 @@ export default function SellPage() {
   const [ticketCode, setTicketCode] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     void listProducts(true)
-      .then(setProducts)
-      .catch(() => setProducts([]));
+      .then((items) => {
+        if (!cancelled) setProducts(items);
+      })
+      .catch(() => {
+        if (!cancelled) setProducts([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProducts(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const lookup = useCallback(
@@ -114,6 +127,11 @@ export default function SellPage() {
             {products.length} activos
           </span>
         </div>
+        {loadingProducts ? (
+          <p className="py-8 text-center text-sm text-ink-muted">
+            Cargando productos…
+          </p>
+        ) : null}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p) => (
             <button
@@ -127,10 +145,10 @@ export default function SellPage() {
               }}
               className="overflow-hidden rounded-3xl border border-line bg-bg-elevated text-left transition active:scale-[0.98]"
             >
-              {p.imageUrl ? (
+              {productImageSrc(p) ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={p.imageUrl}
+                  src={productImageSrc(p)}
                   alt=""
                   className="h-28 w-full object-cover"
                 />
@@ -185,7 +203,7 @@ export default function SellPage() {
             </button>
           ))}
         </div>
-        {products.length === 0 ? (
+        {!loadingProducts && products.length === 0 ? (
           <p className="py-10 text-center text-sm text-ink-muted">
             Aún no hay productos. Agrégalos en Catálogo.
           </p>

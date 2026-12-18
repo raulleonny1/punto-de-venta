@@ -12,7 +12,10 @@ import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
 import { listAttributes, listCategories } from "@/lib/catalog";
 import { firebaseErrorMessage } from "@/lib/firebaseErrors";
-import { compressProductImage } from "@/lib/productImages";
+import {
+  compressProductImage,
+  productImageSrc,
+} from "@/lib/productImages";
 import {
   createProduct,
   getNextProductCode,
@@ -50,9 +53,13 @@ export function ProductEditor(props: Props) {
   const [code, setCode] = useState(existing?.barcode || existing?.sku || "");
   const [codeManual, setCodeManual] = useState(!isCreate);
   const [active, setActive] = useState(existing?.active ?? true);
-  const [imageUrl, setImageUrl] = useState(existing?.imageUrl ?? "");
+  const [imageThumb, setImageThumb] = useState(
+    productImageSrc(existing ?? {}) ?? "",
+  );
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState(existing?.imageUrl ?? "");
+  const [imagePreview, setImagePreview] = useState(
+    productImageSrc(existing ?? {}) ?? "",
+  );
   const [scannerOpen, setScannerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -154,21 +161,20 @@ export function ProductEditor(props: Props) {
         categoryName: selectedCategory?.name,
         color: color.trim() || undefined,
         size: size.trim() || undefined,
-        imageUrl: imageUrl || undefined,
         active,
       };
 
-      let nextImage = imageUrl || undefined;
+      let nextThumb = imageThumb || undefined;
       if (imageFile) {
-        nextImage = await compressProductImage(imageFile);
+        nextThumb = await compressProductImage(imageFile);
       }
 
       if (props.mode === "create") {
-        await createProduct({ ...payload, imageUrl: nextImage });
+        await createProduct({ ...payload, imageThumb: nextThumb });
       } else {
         await updateProduct(props.product.id, {
           ...payload,
-          imageUrl: nextImage,
+          imageThumb: nextThumb,
         });
       }
       router.replace("/catalog");
@@ -230,7 +236,7 @@ export function ProductEditor(props: Props) {
                   onClick={() => {
                     setImageFile(null);
                     setImagePreview("");
-                    setImageUrl("");
+                    setImageThumb("");
                   }}
                   className="rounded-2xl bg-bg px-4 py-3 text-sm font-semibold text-ink-muted"
                 >

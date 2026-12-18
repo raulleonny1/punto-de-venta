@@ -1,15 +1,35 @@
 import {
   addDoc,
   collection,
+  deleteField,
   doc,
+  getDoc,
   getDocs,
   query,
   updateDoc,
   where,
   type DocumentData,
 } from "firebase/firestore";
-import { getDb } from "./firebase";
+import { getDb, getFirebaseAuth, getFirebaseProjectId } from "./firebase";
 import type { Product } from "./types";
+
+const LIST_FIELDS = [
+  "name",
+  "price",
+  "priceNormal",
+  "stock",
+  "barcode",
+  "sku",
+  "imageThumb",
+  "description",
+  "categoryId",
+  "categoryName",
+  "color",
+  "size",
+  "active",
+  "createdAt",
+  "updatedAt",
+] as const;
 
 function mapProduct(id: string, data: DocumentData): Product {
   return {
@@ -22,6 +42,7 @@ function mapProduct(id: string, data: DocumentData): Product {
     barcode: data.barcode || undefined,
     sku: data.sku || undefined,
     imageUrl: data.imageUrl || undefined,
+    imageThumb: data.imageThumb || undefined,
     description: data.description || undefined,
     categoryId: data.categoryId || undefined,
     categoryName: data.categoryName || undefined,
@@ -41,12 +62,86 @@ function stripUndefined<T extends Record<string, unknown>>(data: T): T {
   return out;
 }
 
-export async function listProducts(activeOnly = false): Promise<Product[]> {
+function decodeRestValue(value: Record<string, unknown>): unknown {
+  if ("stringValue" in value) return value.stringValue;
+  if ("integerValue" in value) return Number(value.integerValue);
+  if ("doubleValue" in value) return value.doubleValue as number;
+  if ("booleanValue" in value) return value.booleanValue as boolean;
+  if ("nullValue" in value) return null;
+  return undefined;
+}
+
+function mapRestDocument(doc: {
+  name?: string;
+  fields?: Record<string, Record<string, unknown>>;
+}): Product | null {
+  if (!doc.name || !doc.fields) return null;
+  const id = doc.name.split("/").pop();
+  if (!id) return null;
+  const data: DocumentData = {};
+  for (const [key, raw] of Object.entries(doc.fields)) {
+    data[key] = decodeRestValue(raw);
+  }
+  return mapProduct(id, data);
+}
+
+/** Lista rápida: no descarga imageUrl pesados (REST + field mask). */
+async function listProductsLight(): Promise<Product[]> {
+  const user = getFirebaseAuth().currentUser;
+  if (!user) throw new Error("Sin sesión");
+
+  const token = await user.getIdToken();
+  const projectId = getFirebaseProjectId();
+  const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery`;
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "products" }],
+        select: {
+          fields: LIST_FIELDS.map((fieldPath) => ({ fieldPath })),
+        },
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Firestore list ${res.status}`);
+  }
+
+  const rows = (await res.json()) as Array<{ document?: Parameters<typeof mapRestDocument>[0] }>;
+  return rows
+    .map((row) => (row.document ? mapRestDocument(row.document) : null))
+    .filter((p): p is Product => Boolean(p))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+async function listProductsFull(): Promise<Product[]> {
   const snap = await getDocs(collection(getDb(), "products"));
-  const products = snap.docs
+  return snap.docs
     .map((d) => mapProduct(d.id, d.data()))
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+export async function listProducts(activeOnly = false): Promise<Product[]> {
+  let products: Product[];
+  try {
+    products = await listProductsLight();
+  } catch {
+    products = await listProductsFull();
+  }
   return activeOnly ? products.filter((p) => p.active) : products;
+}
+
+export async function getProduct(id: string): Promise<Product | null> {
+  const snap = await getDoc(doc(getDb(), "products", id));
+  if (!snap.exists()) return null;
+  return mapProduct(snap.id, snap.data());
 }
 
 export async function findProductByCode(code: string): Promise<Product | null> {
@@ -107,6 +202,8 @@ export async function createProduct(
     sku = await getNextProductCode("sku");
   }
 
+  const thumb = input.imageThumb || input.imageUrl || null;
+
   const ref = await addDoc(
     collection(getDb(), "products"),
     stripUndefined({
@@ -116,7 +213,8 @@ export async function createProduct(
       stock: input.stock,
       barcode: barcode || null,
       sku: sku || null,
-      imageUrl: input.imageUrl || null,
+      imageThumb: thumb,
+      imageUrl: null,
       description: input.description || null,
       categoryId: input.categoryId || null,
       categoryName: input.categoryName || null,
@@ -130,11 +228,18 @@ export async function createProduct(
   return ref.id;
 }
 
-function nullableFields(
+export async function updateProduct(
+  id: string,
   input: Partial<Omit<Product, "id" | "createdAt">>,
-): Record<string, unknown> {
-  const payload: Record<string, unknown> = { ...input };
+): Promise<void> {
+  const payload: Record<string, unknown> = { updatedAt: Date.now() };
+
   for (const key of [
+    "name",
+    "price",
+    "stock",
+    "active",
+    "description",
     "priceNormal",
     "barcode",
     "sku",
@@ -142,25 +247,54 @@ function nullableFields(
     "categoryName",
     "color",
     "size",
-    "imageUrl",
-    "description",
   ] as const) {
     if (key in input) {
       payload[key] = input[key] ?? null;
     }
   }
-  return payload;
+
+  if ("imageThumb" in input || "imageUrl" in input) {
+    payload.imageThumb = input.imageThumb ?? input.imageUrl ?? null;
+    payload.imageUrl = deleteField();
+  }
+
+  await updateDoc(doc(getDb(), "products", id), stripUndefined(payload));
 }
 
-export async function updateProduct(
-  id: string,
-  input: Partial<Omit<Product, "id" | "createdAt">>,
-): Promise<void> {
-  await updateDoc(
-    doc(getDb(), "products", id),
-    stripUndefined({
-      ...nullableFields(input),
-      updatedAt: Date.now(),
-    }),
-  );
+/**
+ * Quita fotos pesadas viejas (imageUrl) y deja solo miniaturas.
+ * Ejecutar una vez desde Ajustes si el catálogo va lento.
+ */
+export async function slimHeavyProductImages(): Promise<number> {
+  const { recompressDataUrl } = await import("./productImages");
+  const snap = await getDocs(collection(getDb(), "products"));
+  let fixed = 0;
+
+  for (const d of snap.docs) {
+    const data = d.data();
+    const heavy =
+      typeof data.imageUrl === "string" && data.imageUrl.length > 80_000;
+    const missingThumb = !data.imageThumb && typeof data.imageUrl === "string";
+    if (!heavy && !missingThumb) continue;
+
+    try {
+      const source = data.imageThumb || data.imageUrl;
+      if (typeof source !== "string") continue;
+      const thumb = await recompressDataUrl(source);
+      await updateDoc(doc(getDb(), "products", d.id), {
+        imageThumb: thumb,
+        imageUrl: deleteField(),
+        updatedAt: Date.now(),
+      });
+      fixed += 1;
+    } catch {
+      await updateDoc(doc(getDb(), "products", d.id), {
+        imageUrl: deleteField(),
+        updatedAt: Date.now(),
+      });
+      fixed += 1;
+    }
+  }
+
+  return fixed;
 }
