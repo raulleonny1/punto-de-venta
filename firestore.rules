@@ -40,6 +40,11 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /settings/{docId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
     match /products/{productId} {
       allow read: if isStaff();
       allow create, update: if isCashierOrAdmin();

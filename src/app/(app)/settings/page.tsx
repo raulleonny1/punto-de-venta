@@ -14,12 +14,15 @@ import {
   setDoc,
 } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
+import { useCurrency } from "@/context/CurrencyContext";
 import { getDb, getFirebaseAuth } from "@/lib/firebase";
 import { slimHeavyProductImages } from "@/lib/products";
+import type { AppCurrency } from "@/lib/currency";
 import type { AppUser, UserRole } from "@/lib/types";
 
 export default function SettingsPage() {
   const { isAdmin, profile } = useAuth();
+  const { currency, options, setCurrency } = useCurrency();
   const [users, setUsers] = useState<AppUser[]>([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -27,6 +30,7 @@ export default function SettingsPage() {
   const [role, setRole] = useState<UserRole>("cashier");
   const [busy, setBusy] = useState(false);
   const [slimBusy, setSlimBusy] = useState(false);
+  const [currencyBusy, setCurrencyBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -105,6 +109,47 @@ export default function SettingsPage() {
           Sesión actual: {profile?.email}
         </p>
       </header>
+
+      <div className="animate-rise mb-8 rounded-3xl border border-line bg-bg-elevated p-4">
+        <h2 className="font-display text-2xl text-ink">Moneda</h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          Cambia el signo en precios, caja, ventas y etiquetas.
+        </p>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          {options.map((opt) => (
+            <button
+              key={opt.code}
+              type="button"
+              disabled={currencyBusy}
+              onClick={() => {
+                setCurrencyBusy(true);
+                setError(null);
+                setMessage(null);
+                void setCurrency(opt.code as AppCurrency)
+                  .then(() =>
+                    setMessage(`Moneda actualizada a ${opt.label}.`),
+                  )
+                  .catch(() =>
+                    setError(
+                      "No se pudo guardar la moneda. Publica firestore.rules (settings).",
+                    ),
+                  )
+                  .finally(() => setCurrencyBusy(false));
+              }}
+              className={`rounded-2xl py-3 text-sm font-semibold disabled:opacity-60 ${
+                currency === opt.code
+                  ? "bg-accent text-white"
+                  : "bg-bg text-ink-muted"
+              }`}
+            >
+              {opt.symbol}
+              <span className="mt-1 block text-[11px] font-bold uppercase tracking-wide">
+                {opt.code}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
       <form
         onSubmit={onCreateUser}

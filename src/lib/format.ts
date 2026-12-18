@@ -1,9 +1,11 @@
+import { getCurrency, getCurrencyMeta } from "./currency";
 import type { Product } from "./types";
 
 export function formatMoney(amount: number): string {
-  return new Intl.NumberFormat("es-MX", {
+  const meta = getCurrencyMeta(getCurrency());
+  return new Intl.NumberFormat(meta.locale, {
     style: "currency",
-    currency: "MXN",
+    currency: meta.code,
     minimumFractionDigits: 2,
   }).format(amount);
 }
