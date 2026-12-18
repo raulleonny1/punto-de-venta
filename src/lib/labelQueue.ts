@@ -13,7 +13,6 @@ function asIdList(value: unknown): string[] {
       (id): id is string => typeof id === "string" && id.length > 0,
     );
   }
-  // Formato viejo: { items: { productId: qty } }
   if (value && typeof value === "object") {
     return Object.entries(value as Record<string, unknown>)
       .filter(([, qty]) => {
@@ -57,25 +56,24 @@ export async function savePrintedIds(ids: string[]): Promise<void> {
 }
 
 /**
- * Recupera a la cola todo lo marcado como impreso (para no volver a elegir).
- * Deja labelPrinted vacío.
+ * Devuelve impresos + cola a “Elegir” (limpia ambos).
+ * Para reimprimir hojas que fallaron sin perder productos.
  */
-export async function recoverEverythingToQueue(): Promise<string[]> {
+export async function returnAllToChoose(): Promise<number> {
   const [queue, printed] = await Promise.all([
     loadLabelQueue(),
     loadPrintedIds(),
   ]);
-  const merged = Array.from(new Set([...queue, ...printed]));
-  await saveLabelQueue(merged);
+  const count = new Set([...queue, ...printed]).size;
+  await saveLabelQueue([]);
   await savePrintedIds([]);
-  return merged;
+  return count;
 }
 
 /** Tras confirmar impresión en papel. */
 export async function markPrinted(ids: string[]): Promise<void> {
   const current = await loadPrintedIds();
-  const nextPrinted = Array.from(new Set([...current, ...ids]));
-  await savePrintedIds(nextPrinted);
+  await savePrintedIds(Array.from(new Set([...current, ...ids])));
   const queue = await loadLabelQueue();
   await saveLabelQueue(queue.filter((id) => !ids.includes(id)));
 }
