@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime, formatMoney, productDeal } from "@/lib/format";
 import { findProductByCode } from "@/lib/products";
 import {
   findSaleByTicketCode,
@@ -63,8 +63,11 @@ export default function CajaPage() {
 
         const product = await findProductByCode(value);
         if (product) {
+          const deal = productDeal(product);
           setMessage(
-            `${product.name} · ${formatMoney(product.price)} · stock ${product.stock}`,
+            `${product.name} · ${formatMoney(deal.sale)}${
+              deal.hasSavings ? ` (antes ${formatMoney(deal.normal!)})` : ""
+            } · stock ${product.stock}`,
           );
           setCode("");
           return;

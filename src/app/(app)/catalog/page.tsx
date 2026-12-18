@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, productDeal } from "@/lib/format";
 import { listProducts } from "@/lib/products";
 import type { Product } from "@/lib/types";
 
@@ -79,6 +79,7 @@ export default function CatalogPage() {
 }
 
 function ProductRow({ product }: { product: Product }) {
+  const deal = productDeal(product);
   return (
     <>
       <div>
@@ -93,9 +94,21 @@ function ProductRow({ product }: { product: Product }) {
           {!product.active ? " · Inactivo" : ""}
         </p>
       </div>
-      <p className="font-display text-xl text-accent">
-        {formatMoney(product.price)}
-      </p>
+      <div className="text-right">
+        {deal.hasSavings ? (
+          <p className="text-xs text-ink-muted line-through">
+            {formatMoney(deal.normal!)}
+          </p>
+        ) : null}
+        <p className="font-display text-xl text-accent">
+          {formatMoney(deal.sale)}
+        </p>
+        {deal.hasSavings ? (
+          <p className="text-[11px] font-semibold text-ink-muted">
+            Ahorras {formatMoney(deal.savings)}
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }

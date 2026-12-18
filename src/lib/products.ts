@@ -17,6 +17,8 @@ function mapProduct(id: string, data: DocumentData): Product {
     id,
     name: data.name,
     price: data.price,
+    priceNormal:
+      typeof data.priceNormal === "number" ? data.priceNormal : undefined,
     stock: data.stock,
     barcode: data.barcode || undefined,
     sku: data.sku || undefined,
@@ -94,6 +96,7 @@ export async function createProduct(
 
   const ref = await addDoc(collection(getDb(), "products"), {
     ...input,
+    priceNormal: input.priceNormal ?? null,
     barcode: barcode || null,
     sku: sku || null,
     createdAt: now,
@@ -106,8 +109,12 @@ export async function updateProduct(
   id: string,
   input: Partial<Omit<Product, "id" | "createdAt">>,
 ): Promise<void> {
-  await updateDoc(doc(getDb(), "products", id), {
+  const payload: Record<string, unknown> = {
     ...input,
     updatedAt: Date.now(),
-  });
+  };
+  if ("priceNormal" in input) {
+    payload.priceNormal = input.priceNormal ?? null;
+  }
+  await updateDoc(doc(getDb(), "products", id), payload);
 }

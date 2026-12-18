@@ -11,7 +11,10 @@ export type AppUser = {
 export type Product = {
   id: string;
   name: string;
+  /** Precio de ahorro / precio a cobrar */
   price: number;
+  /** Precio normal (tachado si es mayor que price) */
+  priceNormal?: number;
   stock: number;
   barcode?: string;
   sku?: string;

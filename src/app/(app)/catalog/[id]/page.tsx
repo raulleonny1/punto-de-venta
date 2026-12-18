@@ -25,6 +25,8 @@ export default function EditProductPage() {
           id: snap.id,
           name: data.name,
           price: data.price,
+          priceNormal:
+            typeof data.priceNormal === "number" ? data.priceNormal : undefined,
           stock: data.stock,
           barcode: data.barcode,
           sku: data.sku,

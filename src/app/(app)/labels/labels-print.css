@@ -71,11 +71,31 @@
     overflow: hidden;
   }
 
+  .label-prices {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3mm;
+  }
+
+  .label-price-normal {
+    margin: 0;
+    font-size: 8pt;
+    color: #64748b;
+    text-decoration: line-through;
+  }
+
   .label-price {
     margin: 0;
     font-size: 12pt;
     font-weight: 700;
     color: #7f1d1d;
+  }
+
+  .label-savings {
+    margin: 0;
+    font-size: 7.5pt;
+    font-weight: 600;
+    color: #0f172a;
   }
 
   .label-code-wrap {

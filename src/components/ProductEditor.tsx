@@ -31,6 +31,9 @@ export function ProductEditor(props: Props) {
   const isCreate = props.mode === "create";
 
   const [name, setName] = useState(existing?.name ?? "");
+  const [priceNormal, setPriceNormal] = useState(
+    existing?.priceNormal?.toString() ?? "",
+  );
   const [price, setPrice] = useState(existing?.price?.toString() ?? "");
   const [stock, setStock] = useState(existing?.stock?.toString() ?? "0");
   const [codeMode, setCodeMode] = useState<"barcode" | "sku">(
@@ -80,19 +83,35 @@ export function ProductEditor(props: Props) {
         finalCode = await getNextProductCode(codeMode);
       }
 
+      const salePrice = Number(price);
+      const normalRaw = priceNormal.trim();
+      const normalPrice = normalRaw === "" ? undefined : Number(normalRaw);
+
+      if (!name.trim() || Number.isNaN(salePrice)) {
+        setError("Nombre y precio de ahorro son obligatorios");
+        setBusy(false);
+        return;
+      }
+      if (normalPrice !== undefined && Number.isNaN(normalPrice)) {
+        setError("El precio normal no es válido");
+        setBusy(false);
+        return;
+      }
+      if (normalPrice !== undefined && normalPrice < salePrice) {
+        setError("El precio normal debe ser mayor o igual al de ahorro");
+        setBusy(false);
+        return;
+      }
+
       const payload = {
         name: name.trim(),
-        price: Number(price),
+        price: salePrice,
+        priceNormal: normalPrice,
         stock: Number(stock),
         barcode: codeMode === "barcode" ? finalCode : undefined,
         sku: codeMode === "sku" ? finalCode : undefined,
         active,
       };
-      if (!payload.name || Number.isNaN(payload.price)) {
-        setError("Nombre y precio son obligatorios");
-        setBusy(false);
-        return;
-      }
       if (props.mode === "create") {
         await createProduct(payload);
       } else {
@@ -130,7 +149,16 @@ export function ProductEditor(props: Props) {
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Precio">
+          <Field label="Precio normal">
+            <input
+              inputMode="decimal"
+              value={priceNormal}
+              onChange={(e) => setPriceNormal(e.target.value)}
+              className={fieldClass}
+              placeholder="120"
+            />
+          </Field>
+          <Field label="Precio de ahorro">
             <input
               required
               inputMode="decimal"
@@ -140,16 +168,19 @@ export function ProductEditor(props: Props) {
               placeholder="85"
             />
           </Field>
-          <Field label="Stock">
-            <input
-              required
-              inputMode="numeric"
-              value={stock}
-              onChange={(e) => setStock(e.target.value)}
-              className={fieldClass}
-            />
-          </Field>
         </div>
+        <p className="text-xs text-ink-muted">
+          Se cobra el precio de ahorro. El normal se muestra tachado si es mayor.
+        </p>
+        <Field label="Stock">
+          <input
+            required
+            inputMode="numeric"
+            value={stock}
+            onChange={(e) => setStock(e.target.value)}
+            className={fieldClass}
+          />
+        </Field>
 
         <div>
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">

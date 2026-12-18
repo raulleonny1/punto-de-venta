@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { LabelBarcode } from "@/components/LabelBarcode";
 import { useAuth } from "@/context/AuthContext";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, productDeal } from "@/lib/format";
 import { listProducts } from "@/lib/products";
 import type { Product } from "@/lib/types";
 import "./labels-print.css";
@@ -134,6 +134,9 @@ export default function LabelsPage() {
                   <p className="truncate font-semibold text-ink">{p.name}</p>
                   <p className="text-xs text-ink-muted">
                     {productCode(p)} · {formatMoney(p.price)}
+                    {productDeal(p).hasSavings
+                      ? ` (normal ${formatMoney(productDeal(p).normal!)})`
+                      : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -169,7 +172,26 @@ export default function LabelsPage() {
                 {product ? (
                   <div className="label-inner">
                     <p className="label-name">{product.name}</p>
-                    <p className="label-price">{formatMoney(product.price)}</p>
+                    {(() => {
+                      const deal = productDeal(product);
+                      return (
+                        <div className="label-prices">
+                          {deal.hasSavings ? (
+                            <p className="label-price-normal">
+                              {formatMoney(deal.normal!)}
+                            </p>
+                          ) : null}
+                          <p className="label-price">
+                            {formatMoney(deal.sale)}
+                          </p>
+                          {deal.hasSavings ? (
+                            <p className="label-savings">
+                              Ahorras {formatMoney(deal.savings)}
+                            </p>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
                     <div className="label-code-wrap">
                       <LabelBarcode value={productCode(product)} />
                       <p className="label-code-text">{productCode(product)}</p>
