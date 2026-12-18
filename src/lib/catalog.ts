@@ -4,7 +4,9 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  query,
   updateDoc,
+  where,
   type DocumentData,
 } from "firebase/firestore";
 import { getDb } from "./firebase";
@@ -54,10 +56,24 @@ export async function updateCategory(
   id: string,
   input: Partial<Pick<Category, "name" | "active">>,
 ): Promise<void> {
+  const nextName = input.name?.trim();
   await updateDoc(doc(getDb(), "categories", id), {
     ...input,
+    ...(nextName !== undefined ? { name: nextName } : {}),
     updatedAt: Date.now(),
   });
+
+  // Mantener el nombre visible en productos que ya usan esta categoría
+  if (nextName) {
+    const snap = await getDocs(
+      query(collection(getDb(), "products"), where("categoryId", "==", id)),
+    );
+    await Promise.all(
+      snap.docs.map((d) =>
+        updateDoc(d.ref, { categoryName: nextName, updatedAt: Date.now() }),
+      ),
+    );
+  }
 }
 
 export async function deleteCategory(id: string): Promise<void> {

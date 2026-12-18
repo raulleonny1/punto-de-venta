@@ -27,6 +27,9 @@ export default function TaxonomyPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -45,6 +48,8 @@ export default function TaxonomyPage() {
   }, [tab]);
 
   useEffect(() => {
+    setEditingId(null);
+    setEditName("");
     void refresh();
   }, [refresh]);
 
@@ -84,6 +89,37 @@ export default function TaxonomyPage() {
     }
   }
 
+  function startEdit(id: string, currentName: string) {
+    setEditingId(id);
+    setEditName(currentName);
+    setError(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditName("");
+  }
+
+  async function saveEdit() {
+    const value = editName.trim();
+    if (!editingId || !value) return;
+    setSavingEdit(true);
+    setError(null);
+    try {
+      if (tab === "categories") {
+        await updateCategory(editingId, { name: value });
+      } else {
+        await updateAttribute(editingId, { name: value });
+      }
+      cancelEdit();
+      await refresh();
+    } catch (err) {
+      setError(firebaseErrorMessage(err, "No se pudo guardar el nombre."));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
   async function toggleCategory(item: Category) {
     await updateCategory(item.id, { active: !item.active });
     await refresh();
@@ -97,12 +133,14 @@ export default function TaxonomyPage() {
   async function removeCategory(id: string) {
     if (!confirm("¿Eliminar esta categoría?")) return;
     await deleteCategory(id);
+    if (editingId === id) cancelEdit();
     await refresh();
   }
 
   async function removeAttribute(id: string) {
     if (!confirm("¿Eliminar este atributo?")) return;
     await deleteAttribute(id);
+    if (editingId === id) cancelEdit();
     await refresh();
   }
 
@@ -167,30 +205,67 @@ export default function TaxonomyPage() {
           {categories.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-bg-elevated px-4 py-3"
+              className="rounded-2xl border border-line bg-bg-elevated px-4 py-3"
             >
-              <div>
-                <p className="font-semibold text-ink">{item.name}</p>
-                <p className="text-xs text-ink-muted">
-                  {item.active ? "Activa" : "Inactiva"}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void toggleCategory(item)}
-                  className="rounded-xl bg-bg px-3 py-2 text-xs font-bold"
-                >
-                  {item.active ? "Desactivar" : "Activar"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void removeCategory(item.id)}
-                  className="rounded-xl bg-accent-soft px-3 py-2 text-xs font-bold text-accent"
-                >
-                  Borrar
-                </button>
-              </div>
+              {editingId === item.id ? (
+                <div className="space-y-3">
+                  <input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-2xl border border-line bg-bg px-4 py-3 outline-none ring-accent focus:ring-2"
+                    autoFocus
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={savingEdit || !editName.trim()}
+                      onClick={() => void saveEdit()}
+                      className="rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      {savingEdit ? "Guardando…" : "Guardar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      className="rounded-xl bg-bg px-3 py-2 text-xs font-bold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-ink">{item.name}</p>
+                    <p className="text-xs text-ink-muted">
+                      {item.active ? "Activa" : "Inactiva"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(item.id, item.name)}
+                      className="rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleCategory(item)}
+                      className="rounded-xl bg-bg px-3 py-2 text-xs font-bold"
+                    >
+                      {item.active ? "Desactivar" : "Activar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeCategory(item.id)}
+                      className="rounded-xl bg-accent-soft px-3 py-2 text-xs font-bold text-accent"
+                    >
+                      Borrar
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
           {categories.length === 0 ? (
@@ -204,30 +279,67 @@ export default function TaxonomyPage() {
           {attributes.map((item) => (
             <li
               key={item.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-bg-elevated px-4 py-3"
+              className="rounded-2xl border border-line bg-bg-elevated px-4 py-3"
             >
-              <div>
-                <p className="font-semibold text-ink">{item.name}</p>
-                <p className="text-xs text-ink-muted">
-                  {item.active ? "Activo" : "Inactivo"}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => void toggleAttribute(item)}
-                  className="rounded-xl bg-bg px-3 py-2 text-xs font-bold"
-                >
-                  {item.active ? "Desactivar" : "Activar"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void removeAttribute(item.id)}
-                  className="rounded-xl bg-accent-soft px-3 py-2 text-xs font-bold text-accent"
-                >
-                  Borrar
-                </button>
-              </div>
+              {editingId === item.id ? (
+                <div className="space-y-3">
+                  <input
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    className="w-full rounded-2xl border border-line bg-bg px-4 py-3 outline-none ring-accent focus:ring-2"
+                    autoFocus
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={savingEdit || !editName.trim()}
+                      onClick={() => void saveEdit()}
+                      className="rounded-xl bg-accent px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      {savingEdit ? "Guardando…" : "Guardar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={cancelEdit}
+                      className="rounded-xl bg-bg px-3 py-2 text-xs font-bold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-ink">{item.name}</p>
+                    <p className="text-xs text-ink-muted">
+                      {item.active ? "Activo" : "Inactivo"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(item.id, item.name)}
+                      className="rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleAttribute(item)}
+                      className="rounded-xl bg-bg px-3 py-2 text-xs font-bold"
+                    >
+                      {item.active ? "Desactivar" : "Activar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeAttribute(item.id)}
+                      className="rounded-xl bg-accent-soft px-3 py-2 text-xs font-bold text-accent"
+                    >
+                      Borrar
+                    </button>
+                  </div>
+                </div>
+              )}
             </li>
           ))}
           {attributes.length === 0 ? (
