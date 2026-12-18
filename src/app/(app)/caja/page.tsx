@@ -127,7 +127,7 @@ export default function CajaPage() {
   }
 
   return (
-    <div className="px-5 pt-8">
+    <div className="px-4 pt-6 sm:px-5 sm:pt-8">
       <header className="mb-5">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-ink-muted">
           Cobros
@@ -226,7 +226,7 @@ export default function CajaPage() {
 
       {selected ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-6">
-          <div className="shell-fixed w-full rounded-t-3xl bg-bg-elevated p-5 shadow-2xl md:max-w-[560px] md:rounded-3xl md:p-6">
+          <div className="shell-panel w-full rounded-t-3xl bg-bg-elevated p-5 shadow-2xl md:rounded-3xl md:p-6">
             <div className="mb-4 flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">

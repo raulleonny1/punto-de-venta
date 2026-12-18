@@ -62,7 +62,7 @@ export function CartSheet({ open, onClose, onSold, onSentToCashier }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-6">
-      <div className="shell-fixed animate-rise flex max-h-[88dvh] w-full flex-col rounded-t-3xl bg-bg-elevated shadow-2xl md:max-h-[80dvh] md:rounded-3xl">
+      <div className="shell-panel animate-rise flex max-h-[88dvh] w-full flex-col rounded-t-3xl bg-bg-elevated shadow-2xl md:max-h-[80dvh] md:rounded-3xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">

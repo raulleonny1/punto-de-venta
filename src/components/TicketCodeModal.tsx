@@ -8,7 +8,7 @@ type Props = {
 export function TicketCodeModal({ code, onClose }: Props) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/55 p-5">
-      <div className="w-full max-w-[390px] rounded-3xl bg-bg-elevated p-6 text-center shadow-2xl md:max-w-[480px] md:p-8">
+      <div className="shell-panel rounded-3xl bg-bg-elevated p-6 text-center shadow-2xl md:p-8">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-ink-muted">
           Número para caja
         </p>

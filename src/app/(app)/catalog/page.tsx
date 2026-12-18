@@ -95,18 +95,18 @@ export default function CatalogPage() {
       {loading ? (
         <p className="text-ink-muted">Cargando…</p>
       ) : (
-        <ul className="animate-rise space-y-3">
+        <ul className="animate-rise grid gap-3 md:grid-cols-2">
           {filtered.map((p) => (
-            <li key={p.id}>
+            <li key={p.id} className="min-w-0">
               {isAdmin ? (
                 <Link
                   href={`/catalog/${p.id}`}
-                  className="flex items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4"
+                  className="flex h-full items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4"
                 >
                   <ProductRow product={p} />
                 </Link>
               ) : (
-                <div className="flex items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4">
+                <div className="flex h-full items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4">
                   <ProductRow product={p} />
                 </div>
               )}

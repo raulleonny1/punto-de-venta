@@ -57,7 +57,7 @@ export default function SellPage() {
   }
 
   return (
-    <div className="px-5 pt-8">
+    <div className="px-4 pt-6 sm:px-5 sm:pt-8">
       <header className="animate-rise mb-6">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-ink-muted">
           Hola, {profile?.name ?? "usuario"}
