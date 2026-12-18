@@ -1,33 +1,45 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { getDb } from "./firebase";
 
-/** productId → cantidad de etiquetas en la cola de impresión */
-export type LabelQueue = Record<string, number>;
+const QUEUE_DOC = ["settings", "labelQueue"] as const;
+const DONE_DOC = ["settings", "labelPrinted"] as const;
 
-const DOC = ["settings", "labelQueue"] as const;
+/** IDs elegidos para imprimir (1 etiqueta cada uno). */
+export type LabelQueueIds = string[];
 
-export async function loadLabelQueue(): Promise<LabelQueue> {
-  const snap = await getDoc(doc(getDb(), ...DOC));
-  if (!snap.exists()) return {};
-  const items = snap.data()?.items;
-  if (!items || typeof items !== "object") return {};
-
-  const out: LabelQueue = {};
-  for (const [id, qty] of Object.entries(items as Record<string, unknown>)) {
-    const n = typeof qty === "number" ? qty : Number(qty);
-    if (Number.isFinite(n) && n > 0) out[id] = Math.min(99, Math.floor(n));
-  }
-  return out;
+export async function loadLabelQueue(): Promise<LabelQueueIds> {
+  const snap = await getDoc(doc(getDb(), ...QUEUE_DOC));
+  if (!snap.exists()) return [];
+  const ids = snap.data()?.ids;
+  if (!Array.isArray(ids)) return [];
+  return ids.filter((id): id is string => typeof id === "string" && id.length > 0);
 }
 
-export async function saveLabelQueue(items: LabelQueue): Promise<void> {
-  const clean: LabelQueue = {};
-  for (const [id, qty] of Object.entries(items)) {
-    if (qty > 0) clean[id] = Math.min(99, Math.floor(qty));
-  }
+export async function saveLabelQueue(ids: LabelQueueIds): Promise<void> {
+  const unique = Array.from(new Set(ids));
   await setDoc(
-    doc(getDb(), ...DOC),
-    { items: clean, updatedAt: Date.now() },
+    doc(getDb(), ...QUEUE_DOC),
+    { ids: unique, updatedAt: Date.now() },
     { merge: true },
   );
+}
+
+/** Productos ya impresos: no vuelven a la sección Imprimir. */
+export async function loadPrintedIds(): Promise<string[]> {
+  const snap = await getDoc(doc(getDb(), ...DONE_DOC));
+  if (!snap.exists()) return [];
+  const ids = snap.data()?.ids;
+  if (!Array.isArray(ids)) return [];
+  return ids.filter((id): id is string => typeof id === "string" && id.length > 0);
+}
+
+export async function markPrinted(ids: string[]): Promise<void> {
+  const current = await loadPrintedIds();
+  const next = Array.from(new Set([...current, ...ids]));
+  await setDoc(
+    doc(getDb(), ...DONE_DOC),
+    { ids: next, updatedAt: Date.now() },
+    { merge: true },
+  );
+  await saveLabelQueue([]);
 }
