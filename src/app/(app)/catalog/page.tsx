@@ -1,23 +1,40 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { listCategories } from "@/lib/catalog";
 import { formatMoney, productDeal } from "@/lib/format";
 import { listProducts } from "@/lib/products";
-import type { Product } from "@/lib/types";
+import type { Category, Product } from "@/lib/types";
 
 export default function CatalogPage() {
   const { isAdmin } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [filterCategory, setFilterCategory] = useState("all");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    void listProducts()
-      .then(setProducts)
-      .catch(() => setProducts([]))
+    void Promise.all([listProducts(), listCategories(true)])
+      .then(([items, cats]) => {
+        setProducts(items);
+        setCategories(cats);
+      })
+      .catch(() => {
+        setProducts([]);
+        setCategories([]);
+      })
       .finally(() => setLoading(false));
   }, []);
+
+  const filtered = useMemo(() => {
+    if (filterCategory === "all") return products;
+    if (filterCategory === "none") {
+      return products.filter((p) => !p.categoryId);
+    }
+    return products.filter((p) => p.categoryId === filterCategory);
+  }, [products, filterCategory]);
 
   return (
     <div className="px-5 pt-8">
@@ -29,7 +46,13 @@ export default function CatalogPage() {
           <h1 className="mt-1 font-display text-4xl text-ink">Catálogo</h1>
         </div>
         {isAdmin ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
+            <Link
+              href="/catalog/taxonomy"
+              className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
+            >
+              Clasificar
+            </Link>
             <Link
               href="/labels"
               className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
@@ -46,11 +69,34 @@ export default function CatalogPage() {
         ) : null}
       </header>
 
+      {!loading && (categories.length > 0 || products.some((p) => p.categoryId)) ? (
+        <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+          <FilterChip
+            active={filterCategory === "all"}
+            onClick={() => setFilterCategory("all")}
+            label="Todas"
+          />
+          {categories.map((c) => (
+            <FilterChip
+              key={c.id}
+              active={filterCategory === c.id}
+              onClick={() => setFilterCategory(c.id)}
+              label={c.name}
+            />
+          ))}
+          <FilterChip
+            active={filterCategory === "none"}
+            onClick={() => setFilterCategory("none")}
+            label="Sin categoría"
+          />
+        </div>
+      ) : null}
+
       {loading ? (
         <p className="text-ink-muted">Cargando…</p>
       ) : (
         <ul className="animate-rise space-y-3">
-          {products.map((p) => (
+          {filtered.map((p) => (
             <li key={p.id}>
               {isAdmin ? (
                 <Link
@@ -69,30 +115,59 @@ export default function CatalogPage() {
         </ul>
       )}
 
-      {!loading && products.length === 0 ? (
+      {!loading && filtered.length === 0 ? (
         <p className="py-12 text-center text-sm text-ink-muted">
-          No hay productos todavía.
+          No hay productos en este filtro.
         </p>
       ) : null}
     </div>
   );
 }
 
+function FilterChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`shrink-0 rounded-full px-3 py-2 text-xs font-bold ${
+        active ? "bg-accent text-white" : "bg-bg-elevated text-ink-muted"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
 function ProductRow({ product }: { product: Product }) {
   const deal = productDeal(product);
+  const meta = [
+    product.categoryName,
+    product.color,
+    product.size,
+    product.barcode
+      ? `Barras ${product.barcode}`
+      : product.sku
+        ? `Núm. ${product.sku}`
+        : null,
+    `Stock ${product.stock}`,
+    !product.active ? "Inactivo" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <>
       <div>
         <p className="font-semibold text-ink">{product.name}</p>
-        <p className="mt-1 text-xs text-ink-muted">
-          {product.barcode
-            ? `Barras ${product.barcode}`
-            : product.sku
-              ? `Núm. ${product.sku}`
-              : "Sin código"}
-          {" · "}Stock {product.stock}
-          {!product.active ? " · Inactivo" : ""}
-        </p>
+        <p className="mt-1 text-xs text-ink-muted">{meta}</p>
       </div>
       <div className="text-right">
         {deal.hasSavings ? (

@@ -10,12 +10,13 @@ import {
 import { useRouter } from "next/navigation";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
+import { listAttributes, listCategories } from "@/lib/catalog";
 import {
   createProduct,
   getNextProductCode,
   updateProduct,
 } from "@/lib/products";
-import type { Product } from "@/lib/types";
+import type { CatalogAttribute, Category, Product } from "@/lib/types";
 
 type Props =
   | { mode: "create"; product?: undefined }
@@ -36,6 +37,9 @@ export function ProductEditor(props: Props) {
   );
   const [price, setPrice] = useState(existing?.price?.toString() ?? "");
   const [stock, setStock] = useState(existing?.stock?.toString() ?? "0");
+  const [categoryId, setCategoryId] = useState(existing?.categoryId ?? "");
+  const [color, setColor] = useState(existing?.color ?? "");
+  const [size, setSize] = useState(existing?.size ?? "");
   const [codeMode, setCodeMode] = useState<"barcode" | "sku">(
     existing?.barcode ? "barcode" : "sku",
   );
@@ -46,6 +50,9 @@ export function ProductEditor(props: Props) {
   const [busy, setBusy] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [colors, setColors] = useState<CatalogAttribute[]>([]);
+  const [sizes, setSizes] = useState<CatalogAttribute[]>([]);
 
   const fillNextCode = useCallback(async (kind: "barcode" | "sku") => {
     setGenerating(true);
@@ -64,6 +71,20 @@ export function ProductEditor(props: Props) {
     if (!isCreate || codeManual) return;
     void fillNextCode(codeMode);
   }, [isCreate, codeMode, codeManual, fillNextCode]);
+
+  useEffect(() => {
+    void Promise.all([
+      listCategories(true),
+      listAttributes("color", true),
+      listAttributes("size", true),
+    ])
+      .then(([cats, cols, szs]) => {
+        setCategories(cats);
+        setColors(cols);
+        setSizes(szs);
+      })
+      .catch(() => undefined);
+  }, []);
 
   if (!isAdmin) {
     return (
@@ -103,6 +124,8 @@ export function ProductEditor(props: Props) {
         return;
       }
 
+      const selectedCategory = categories.find((c) => c.id === categoryId);
+
       const payload = {
         name: name.trim(),
         price: salePrice,
@@ -110,6 +133,10 @@ export function ProductEditor(props: Props) {
         stock: Number(stock),
         barcode: codeMode === "barcode" ? finalCode : undefined,
         sku: codeMode === "sku" ? finalCode : undefined,
+        categoryId: categoryId || undefined,
+        categoryName: selectedCategory?.name,
+        color: color.trim() || undefined,
+        size: size.trim() || undefined,
         active,
       };
       if (props.mode === "create") {
@@ -144,9 +171,58 @@ export function ProductEditor(props: Props) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             className={fieldClass}
-            placeholder="Palomitas grandes"
+            placeholder="Camiseta básica"
           />
         </Field>
+
+        <Field label="Categoría">
+          <select
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className={fieldClass}
+          >
+            <option value="">Sin categoría</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Color">
+            <select
+              value={color}
+              onChange={(e) => setColor(e.target.value)}
+              className={fieldClass}
+            >
+              <option value="">Sin color</option>
+              {colors.map((c) => (
+                <option key={c.id} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Medida">
+            <select
+              value={size}
+              onChange={(e) => setSize(e.target.value)}
+              className={fieldClass}
+            >
+              <option value="">Sin medida</option>
+              {sizes.map((s) => (
+                <option key={s.id} value={s.name}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <p className="text-xs text-ink-muted">
+          Crea categorías, colores y medidas en Catálogo → Clasificación.
+        </p>
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Precio normal">
@@ -233,9 +309,7 @@ export function ProductEditor(props: Props) {
                 setCodeManual(true);
               }}
               className={`${fieldClass} flex-1 font-mono tracking-wide`}
-              placeholder={
-                codeMode === "barcode" ? "Se genera solo…" : "Se genera solo…"
-              }
+              placeholder="Se genera solo…"
             />
             <button
               type="button"

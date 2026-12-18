@@ -147,8 +147,15 @@ export default function SellPage() {
                 );
               })()}
               <p className="mt-1 text-xs text-ink-muted">
-                Stock {p.stock}
-                {p.sku || p.barcode ? ` · ${p.sku || p.barcode}` : ""}
+                {[
+                  p.categoryName,
+                  p.color,
+                  p.size,
+                  `Stock ${p.stock}`,
+                  p.sku || p.barcode,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </p>
             </button>
           ))}

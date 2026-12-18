@@ -8,6 +8,25 @@ export type AppUser = {
   createdAt: number;
 };
 
+export type Category = {
+  id: string;
+  name: string;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
+export type AttributeKind = "color" | "size";
+
+export type CatalogAttribute = {
+  id: string;
+  kind: AttributeKind;
+  name: string;
+  active: boolean;
+  createdAt: number;
+  updatedAt: number;
+};
+
 export type Product = {
   id: string;
   name: string;
@@ -19,6 +38,10 @@ export type Product = {
   barcode?: string;
   sku?: string;
   imageUrl?: string;
+  categoryId?: string;
+  categoryName?: string;
+  color?: string;
+  size?: string;
   active: boolean;
   createdAt: number;
   updatedAt: number;

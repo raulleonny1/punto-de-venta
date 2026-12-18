@@ -23,6 +23,10 @@ function mapProduct(id: string, data: DocumentData): Product {
     barcode: data.barcode || undefined,
     sku: data.sku || undefined,
     imageUrl: data.imageUrl || undefined,
+    categoryId: data.categoryId || undefined,
+    categoryName: data.categoryName || undefined,
+    color: data.color || undefined,
+    size: data.size || undefined,
     active: data.active !== false,
     createdAt: data.createdAt ?? Date.now(),
     updatedAt: data.updatedAt ?? Date.now(),
@@ -99,22 +103,43 @@ export async function createProduct(
     priceNormal: input.priceNormal ?? null,
     barcode: barcode || null,
     sku: sku || null,
+    categoryId: input.categoryId || null,
+    categoryName: input.categoryName || null,
+    color: input.color || null,
+    size: input.size || null,
     createdAt: now,
     updatedAt: now,
   });
   return ref.id;
 }
 
+function nullableFields(
+  input: Partial<Omit<Product, "id" | "createdAt">>,
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = { ...input };
+  for (const key of [
+    "priceNormal",
+    "barcode",
+    "sku",
+    "categoryId",
+    "categoryName",
+    "color",
+    "size",
+    "imageUrl",
+  ] as const) {
+    if (key in input) {
+      payload[key] = input[key] ?? null;
+    }
+  }
+  return payload;
+}
+
 export async function updateProduct(
   id: string,
   input: Partial<Omit<Product, "id" | "createdAt">>,
 ): Promise<void> {
-  const payload: Record<string, unknown> = {
-    ...input,
+  await updateDoc(doc(getDb(), "products", id), {
+    ...nullableFields(input),
     updatedAt: Date.now(),
-  };
-  if ("priceNormal" in input) {
-    payload.priceNormal = input.priceNormal ?? null;
-  }
-  await updateDoc(doc(getDb(), "products", id), payload);
+  });
 }

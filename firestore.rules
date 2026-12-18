@@ -36,6 +36,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /categories/{categoryId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    match /attributes/{attributeId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
     match /events/{eventId} {
       allow read: if isStaff();
       allow write: if isAdmin();

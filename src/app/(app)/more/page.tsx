@@ -44,6 +44,16 @@ export default function MorePage() {
         {isAdmin ? (
           <li>
             <Link
+              href="/catalog/taxonomy"
+              className="block rounded-2xl bg-bg-elevated px-4 py-4 font-semibold text-ink"
+            >
+              Categorías, colores y medidas
+            </Link>
+          </li>
+        ) : null}
+        {isAdmin ? (
+          <li>
+            <Link
               href="/labels"
               className="block rounded-2xl border border-accent/30 bg-accent-soft px-4 py-4 font-semibold text-accent"
             >
