@@ -102,13 +102,14 @@ export default function LabelsPage() {
     [products, printedSet, queueSet],
   );
 
-  const queuedProducts = useMemo(
-    () =>
-      queueIds
-        .map((id) => byId.get(id))
-        .filter((p): p is Product => Boolean(p) && Boolean(productCode(p))),
-    [queueIds, byId],
-  );
+  const queuedProducts = useMemo(() => {
+    const list: Product[] = [];
+    for (const id of queueIds) {
+      const p = byId.get(id);
+      if (p && productCode(p)) list.push(p);
+    }
+    return list;
+  }, [queueIds, byId]);
 
   const labels = queuedProducts;
 
