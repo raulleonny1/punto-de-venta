@@ -18,7 +18,7 @@ import type { CatalogAttribute, Category } from "@/lib/types";
 type Tab = "categories" | "color" | "size";
 
 export default function TaxonomyPage() {
-  const { isAdmin, canCharge, profile, loading } = useAuth();
+  const { isAdmin, canCharge, profile, loading: authLoading } = useAuth();
   const canEditCatalog = isAdmin || canCharge;
   const [tab, setTab] = useState<Tab>("categories");
   const [categories, setCategories] = useState<Category[]>([]);
@@ -48,7 +48,7 @@ export default function TaxonomyPage() {
     void refresh();
   }, [refresh]);
 
-  if (loading) {
+  if (authLoading) {
     return <p className="px-5 pt-10 text-sm text-ink-muted">Cargando…</p>;
   }
 
