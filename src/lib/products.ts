@@ -3,7 +3,6 @@ import {
   collection,
   doc,
   getDocs,
-  orderBy,
   query,
   updateDoc,
   where,
@@ -33,10 +32,19 @@ function mapProduct(id: string, data: DocumentData): Product {
   };
 }
 
+function stripUndefined<T extends Record<string, unknown>>(data: T): T {
+  const out = { ...data };
+  for (const key of Object.keys(out)) {
+    if (out[key] === undefined) delete out[key];
+  }
+  return out;
+}
+
 export async function listProducts(activeOnly = false): Promise<Product[]> {
-  const q = query(collection(getDb(), "products"), orderBy("name"));
-  const snap = await getDocs(q);
-  const products = snap.docs.map((d) => mapProduct(d.id, d.data()));
+  const snap = await getDocs(collection(getDb(), "products"));
+  const products = snap.docs
+    .map((d) => mapProduct(d.id, d.data()))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
   return activeOnly ? products.filter((p) => p.active) : products;
 }
 
@@ -98,18 +106,25 @@ export async function createProduct(
     sku = await getNextProductCode("sku");
   }
 
-  const ref = await addDoc(collection(getDb(), "products"), {
-    ...input,
-    priceNormal: input.priceNormal ?? null,
-    barcode: barcode || null,
-    sku: sku || null,
-    categoryId: input.categoryId || null,
-    categoryName: input.categoryName || null,
-    color: input.color || null,
-    size: input.size || null,
-    createdAt: now,
-    updatedAt: now,
-  });
+  const ref = await addDoc(
+    collection(getDb(), "products"),
+    stripUndefined({
+      name: input.name,
+      price: input.price,
+      priceNormal: input.priceNormal ?? null,
+      stock: input.stock,
+      barcode: barcode || null,
+      sku: sku || null,
+      imageUrl: input.imageUrl || null,
+      categoryId: input.categoryId || null,
+      categoryName: input.categoryName || null,
+      color: input.color || null,
+      size: input.size || null,
+      active: input.active !== false,
+      createdAt: now,
+      updatedAt: now,
+    }),
+  );
   return ref.id;
 }
 
@@ -138,8 +153,11 @@ export async function updateProduct(
   id: string,
   input: Partial<Omit<Product, "id" | "createdAt">>,
 ): Promise<void> {
-  await updateDoc(doc(getDb(), "products", id), {
-    ...nullableFields(input),
-    updatedAt: Date.now(),
-  });
+  await updateDoc(
+    doc(getDb(), "products", id),
+    stripUndefined({
+      ...nullableFields(input),
+      updatedAt: Date.now(),
+    }),
+  );
 }

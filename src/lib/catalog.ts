@@ -4,10 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
-  orderBy,
-  query,
   updateDoc,
-  where,
   type DocumentData,
 } from "firebase/firestore";
 import { getDb } from "./firebase";
@@ -35,9 +32,10 @@ function mapAttribute(id: string, data: DocumentData): CatalogAttribute {
 }
 
 export async function listCategories(activeOnly = false): Promise<Category[]> {
-  const q = query(collection(getDb(), "categories"), orderBy("name"));
-  const snap = await getDocs(q);
-  const items = snap.docs.map((d) => mapCategory(d.id, d.data()));
+  const snap = await getDocs(collection(getDb(), "categories"));
+  const items = snap.docs
+    .map((d) => mapCategory(d.id, d.data()))
+    .sort((a, b) => a.name.localeCompare(b.name, "es"));
   return activeOnly ? items.filter((c) => c.active) : items;
 }
 
@@ -70,30 +68,10 @@ export async function listAttributes(
   kind?: AttributeKind,
   activeOnly = false,
 ): Promise<CatalogAttribute[]> {
-  let snap;
-  if (kind) {
-    try {
-      const q = query(
-        collection(getDb(), "attributes"),
-        where("kind", "==", kind),
-        orderBy("name"),
-      );
-      snap = await getDocs(q);
-    } catch {
-      const all = await getDocs(
-        query(collection(getDb(), "attributes"), orderBy("name")),
-      );
-      snap = {
-        docs: all.docs.filter((d) => d.data().kind === kind),
-      };
-    }
-  } else {
-    snap = await getDocs(
-      query(collection(getDb(), "attributes"), orderBy("name")),
-    );
-  }
-
-  const items = snap.docs.map((d) => mapAttribute(d.id, d.data()));
+  const snap = await getDocs(collection(getDb(), "attributes"));
+  let items = snap.docs.map((d) => mapAttribute(d.id, d.data()));
+  if (kind) items = items.filter((a) => a.kind === kind);
+  items.sort((a, b) => a.name.localeCompare(b.name, "es"));
   return activeOnly ? items.filter((a) => a.active) : items;
 }
 

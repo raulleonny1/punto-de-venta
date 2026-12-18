@@ -12,6 +12,7 @@ import {
   updateAttribute,
   updateCategory,
 } from "@/lib/catalog";
+import { firebaseErrorMessage } from "@/lib/firebaseErrors";
 import type { CatalogAttribute, Category } from "@/lib/types";
 
 type Tab = "categories" | "color" | "size";
@@ -35,8 +36,8 @@ export default function TaxonomyPage() {
       } else {
         setAttributes(await listAttributes(tab));
       }
-    } catch {
-      setError("No se pudo cargar. Revisa reglas de Firebase.");
+    } catch (err) {
+      setError(firebaseErrorMessage(err, "No se pudo cargar."));
     } finally {
       setLoading(false);
     }
@@ -68,8 +69,8 @@ export default function TaxonomyPage() {
       }
       setName("");
       await refresh();
-    } catch {
-      setError("No se pudo guardar en Firebase.");
+    } catch (err) {
+      setError(firebaseErrorMessage(err, "No se pudo guardar."));
     } finally {
       setBusy(false);
     }

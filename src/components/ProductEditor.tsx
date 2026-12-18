@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
 import { listAttributes, listCategories } from "@/lib/catalog";
+import { firebaseErrorMessage } from "@/lib/firebaseErrors";
 import {
   createProduct,
   getNextProductCode,
@@ -146,8 +147,8 @@ export function ProductEditor(props: Props) {
       }
       router.replace("/catalog");
       router.refresh();
-    } catch {
-      setError("No se pudo guardar. Revisa Firebase.");
+    } catch (err) {
+      setError(firebaseErrorMessage(err, "No se pudo guardar el producto."));
     } finally {
       setBusy(false);
     }
