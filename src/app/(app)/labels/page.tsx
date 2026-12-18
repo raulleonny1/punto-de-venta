@@ -176,14 +176,14 @@ export default function LabelsPage() {
                       const deal = productDeal(product);
                       return (
                         <div className="label-prices">
+                          <p className="label-price">
+                            {formatMoney(deal.sale)}
+                          </p>
                           {deal.hasSavings ? (
                             <p className="label-price-normal">
                               {formatMoney(deal.normal!)}
                             </p>
                           ) : null}
-                          <p className="label-price">
-                            {formatMoney(deal.sale)}
-                          </p>
                           {deal.hasSavings ? (
                             <p className="label-savings">
                               Ahorras {formatMoney(deal.savings)}
