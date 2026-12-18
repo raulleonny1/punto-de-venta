@@ -60,20 +60,21 @@ export default function LabelsPage() {
     };
   }, []);
 
-  const persistQueue = useCallback((ids: string[]) => {
+  const persistQueue = useCallback(async (ids: string[]) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
     setSaveState("saving");
-    saveTimer.current = setTimeout(() => {
-      void saveLabelQueue(ids)
-        .then(() => setSaveState("saved"))
-        .catch(() => setSaveState("error"));
-    }, 350);
+    try {
+      await saveLabelQueue(ids);
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
   }, []);
 
   function updateQueue(updater: (prev: string[]) => string[]) {
     setQueueIds((prev) => {
       const next = updater(prev);
-      if (!skipFirstSave.current) persistQueue(next);
+      if (!skipFirstSave.current) void persistQueue(next);
       return next;
     });
   }
@@ -136,23 +137,47 @@ export default function LabelsPage() {
   }
 
   function clearQueue() {
-    if (!confirm("¿Quitar todos de la cola?")) return;
+    if (!confirm("¿Quitar todos de la cola guardada?")) return;
     updateQueue(() => []);
   }
 
-  async function printQueue() {
+  /** Confirma y guarda la cola para imprimir después (no abre la impresora). */
+  async function saveForLaterPrint() {
+    if (queueIds.length === 0) return;
+    setSaveState("saving");
+    try {
+      await saveLabelQueue(queueIds);
+      setSaveState("saved");
+      alert(
+        `Cola guardada con ${queueIds.length} producto(s).\n\nCuando quieras, vuelve a Imprimir y pulsa "Imprimir en papel".`,
+      );
+    } catch {
+      setSaveState("error");
+    }
+  }
+
+  /** Abre el diálogo de impresión; solo marca como hechos si confirmas. */
+  async function printOnPaper() {
     if (labels.length === 0) return;
     if (
       !confirm(
-        `Se imprimirán ${labels.length} etiqueta(s).\n\nDespués desaparecerán de Imprimir.\n\n¿Continuar?`,
+        `Se abrirá la impresión de ${labels.length} etiqueta(s).\n\n¿Continuar?`,
+      )
+    ) {
+      return;
+    }
+
+    window.print();
+
+    if (
+      !confirm(
+        "¿Se imprimieron bien?\n\nSi dices OK, saldrán de la cola y ya no aparecerán en Elegir.",
       )
     ) {
       return;
     }
 
     const ids = labels.map((p) => p.id);
-    window.print();
-
     try {
       await markPrinted(ids);
       setPrintedIds((prev) => Array.from(new Set([...prev, ...ids])));
@@ -173,13 +198,13 @@ export default function LabelsPage() {
 
   const saveLabel =
     saveState === "saving"
-      ? "Guardando…"
+      ? "Guardando cola…"
       : saveState === "saved"
-        ? "Guardado"
+        ? `Cola guardada (${queueIds.length}). Puedes imprimir en papel cuando quieras.`
         : saveState === "error"
           ? "No se pudo guardar. Publica firestore.rules (settings)."
           : queueIds.length > 0
-            ? `${queueIds.length} en cola`
+            ? `${queueIds.length} elegidos — pulsa Guardar para imprimir`
             : "Selecciona productos";
 
   return (
@@ -191,8 +216,8 @@ export default function LabelsPage() {
           </p>
           <h1 className="mt-1 font-display text-4xl text-ink">Imprimir</h1>
           <p className="mt-2 text-sm text-ink-muted">
-            Solo selección. Al elegirlos salen de la lista. Al imprimir, no
-            vuelven a aparecer aquí.
+            1) Elige productos 2) Guarda la cola 3) Cuando quieras, Imprimir en
+            papel.
           </p>
           <p
             className={`mt-2 rounded-2xl px-3 py-2 text-sm font-medium ${
@@ -214,10 +239,17 @@ export default function LabelsPage() {
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => void printQueue()}
+                  onClick={() => void saveForLaterPrint()}
                   className="rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white"
                 >
-                  Imprimir cola
+                  Guardar para imprimir
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void printOnPaper()}
+                  className="rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white"
+                >
+                  Imprimir en papel
                 </button>
                 <button
                   type="button"
