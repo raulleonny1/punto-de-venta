@@ -8,7 +8,7 @@ import {
   loadLabelQueue,
   loadPrintedIds,
   markPrinted,
-  returnAllToChoose,
+  returnQueueToChoose,
   saveLabelQueue,
 } from "@/lib/labelQueue";
 import { productImageSrc } from "@/lib/productImages";
@@ -36,19 +36,11 @@ export default function LabelsPage() {
     "idle" | "saving" | "saved" | "error"
   >("idle");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [recovered, setRecovered] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
       try {
-        // Si falló una hoja, todo vuelve a Elegir (no hay que pelear con la cola)
-        let recoveredCount = 0;
-        try {
-          recoveredCount = await returnAllToChoose();
-        } catch {
-          // si falla, igual cargamos lo que haya
-        }
         const [items, queue, printed] = await Promise.all([
           listProducts(true),
           loadLabelQueue().catch(() => [] as string[]),
@@ -58,7 +50,6 @@ export default function LabelsPage() {
         setProducts(items);
         setQueueIds(queue);
         setPrintedIds(printed);
-        setRecovered(recoveredCount);
         if (queue.length > 0) setSaveState("saved");
       } catch {
         if (!cancelled) setProducts([]);
@@ -164,18 +155,24 @@ export default function LabelsPage() {
     }
   }
 
-  async function sendBackToChoose() {
+  /** Cola → Elegir. No toca los ya impresos. */
+  async function sendQueueBackToChoose() {
     setSaveState("saving");
     try {
-      const n = await returnAllToChoose();
+      await returnQueueToChoose();
       setQueueIds([]);
-      setPrintedIds([]);
-      setRecovered(n);
       setSaveState("idle");
     } catch {
       setSaveState("error");
-      alert("No se pudo recuperar. Revisa reglas Firebase (settings).");
+      alert("No se pudo devolver la cola. Revisa reglas Firebase (settings).");
     }
+  }
+
+  async function applyPrinted(ids: string[]) {
+    if (ids.length === 0) return;
+    await markPrinted(ids);
+    setPrintedIds((prev) => Array.from(new Set([...prev, ...ids])));
+    setQueueIds((prev) => prev.filter((id) => !ids.includes(id)));
   }
 
   async function printOnPaper() {
@@ -201,32 +198,66 @@ export default function LabelsPage() {
 
     window.print();
 
-    const ok = confirm(
+    const allOk = confirm(
       `¿Salieron BIEN las ${sheetCount} hoja(s)?\n\n` +
-        `OK = quitar de la cola.\n` +
-        `Cancelar = se quedan / puedes volver a elegir si falló una hoja.`,
+        `OK = todas bien (se ocultan de Elegir).\n` +
+        `Cancelar = indicar cuántas salieron bien.`,
     );
 
-    if (!ok) {
-      // Deja la cola y ofrece volver a Elegir
-      if (
-        confirm(
-          "¿Quieres devolver estos productos a Elegir para marcar de nuevo (ej. solo la 2ª hoja)?",
-        )
-      ) {
-        await sendBackToChoose();
+    if (allOk) {
+      try {
+        await applyPrinted(labels.map((p) => p.id));
+        setSaveState("saved");
+      } catch {
+        setSaveState("error");
       }
       return;
     }
 
-    const ids = labels.map((p) => p.id);
+    // Hojas bien: marcar solo esas; el resto vuelve a Elegir
+    let goodSheets = 0;
+    if (sheetCount === 1) {
+      goodSheets = confirm("¿Salió bien la única hoja?") ? 1 : 0;
+    } else {
+      const raw = window.prompt(
+        `¿Cuántas hojas salieron BIEN? (0 a ${sheetCount})\n` +
+          `Ej.: si falló la 2ª de 2, escribe 1.`,
+        "0",
+      );
+      if (raw === null) return;
+      const n = Number.parseInt(raw.trim(), 10);
+      if (!Number.isFinite(n) || n < 0 || n > sheetCount) {
+        alert(`Número inválido. Usa un valor entre 0 y ${sheetCount}.`);
+        return;
+      }
+      goodSheets = n;
+    }
+
+    const goodIds = labels
+      .slice(0, goodSheets * PER_SHEET)
+      .map((p) => p.id);
+    const failedIds = labels.slice(goodSheets * PER_SHEET).map((p) => p.id);
+    const leaveOut = new Set([...goodIds, ...failedIds]);
+    const finalQueue = queueIds.filter((id) => !leaveOut.has(id));
+
     try {
-      await markPrinted(ids);
-      setPrintedIds((prev) => Array.from(new Set([...prev, ...ids])));
-      setQueueIds((prev) => prev.filter((id) => !ids.includes(id)));
+      if (goodIds.length > 0) {
+        await markPrinted(goodIds);
+        setPrintedIds((prev) => Array.from(new Set([...prev, ...goodIds])));
+      }
+      // Fallidas salen de la cola → vuelven a Elegir; impresas siguen ocultas
+      await saveLabelQueue(finalQueue);
+      setQueueIds(finalQueue);
       setSaveState("saved");
+      if (failedIds.length > 0) {
+        alert(
+          `${failedIds.length} producto(s) de hoja(s) fallida(s) volvieron a Elegir.\n` +
+            `Los ya impresos no aparecen.`,
+        );
+      }
     } catch {
       setSaveState("error");
+      alert("No se pudo actualizar. Revisa reglas Firebase (settings).");
     }
   }
 
@@ -256,15 +287,9 @@ export default function LabelsPage() {
           </p>
           <h1 className="mt-1 font-display text-4xl text-ink">Imprimir</h1>
           <p className="mt-2 text-sm text-ink-muted">
-            Elige → se guarda → Imprimir en papel. Si falla una hoja, vuelve a
-            Elegir.
+            Los ya impresos no vuelven a Elegir. Si falla una hoja, indica
+            cuántas salieron bien.
           </p>
-          {recovered > 0 ? (
-            <p className="mt-2 rounded-2xl bg-accent-soft px-3 py-2 text-sm font-medium text-accent">
-              Se recuperaron {recovered} producto(s) para que vuelvas a elegir
-              (útil si falló la 2ª hoja).
-            </p>
-          ) : null}
           <p
             className={`mt-2 rounded-2xl px-3 py-2 text-sm font-medium ${
               saveState === "error"
@@ -274,13 +299,15 @@ export default function LabelsPage() {
           >
             {saveLabel}
           </p>
-          <button
-            type="button"
-            onClick={() => void sendBackToChoose()}
-            className="mt-3 w-full rounded-xl border border-line bg-bg-elevated px-4 py-3 text-sm font-bold text-ink"
-          >
-            Volver a elegir (recuperar cola / impresos)
-          </button>
+          {queueIds.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => void sendQueueBackToChoose()}
+              className="mt-3 w-full rounded-xl border border-line bg-bg-elevated px-4 py-3 text-sm font-bold text-ink"
+            >
+              Devolver cola a Elegir (sin tocar impresos)
+            </button>
+          ) : null}
         </header>
 
         {queuedProducts.length > 0 ? (
@@ -337,7 +364,7 @@ export default function LabelsPage() {
           </section>
         ) : (
           <p className="mb-6 rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-ink-muted">
-            Cola vacía. Elige abajo los de la hoja que falte.
+            Cola vacía. Elige abajo solo lo que falte por imprimir.
           </p>
         )}
 
@@ -349,7 +376,7 @@ export default function LabelsPage() {
             <p className="text-ink-muted">Cargando productos…</p>
           ) : available.length === 0 ? (
             <p className="py-6 text-sm text-ink-muted">
-              No hay productos para elegir. Usa “Volver a elegir” arriba.
+              No hay productos pendientes (los impresos están ocultos).
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">

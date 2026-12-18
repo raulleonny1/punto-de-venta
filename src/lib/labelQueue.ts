@@ -55,22 +55,14 @@ export async function savePrintedIds(ids: string[]): Promise<void> {
   });
 }
 
-/**
- * Devuelve impresos + cola a “Elegir” (limpia ambos).
- * Para reimprimir hojas que fallaron sin perder productos.
- */
-export async function returnAllToChoose(): Promise<number> {
-  const [queue, printed] = await Promise.all([
-    loadLabelQueue(),
-    loadPrintedIds(),
-  ]);
-  const count = new Set([...queue, ...printed]).size;
+/** Solo la cola vuelve a Elegir. Los ya impresos siguen ocultos. */
+export async function returnQueueToChoose(): Promise<number> {
+  const queue = await loadLabelQueue();
   await saveLabelQueue([]);
-  await savePrintedIds([]);
-  return count;
+  return queue.length;
 }
 
-/** Tras confirmar impresión en papel. */
+/** Tras confirmar impresión en papel (o hojas que sí salieron). */
 export async function markPrinted(ids: string[]): Promise<void> {
   const current = await loadPrintedIds();
   await savePrintedIds(Array.from(new Set([...current, ...ids])));
