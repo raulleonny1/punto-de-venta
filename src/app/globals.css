@@ -14,6 +14,20 @@
   --seat-free: #0f172a;
   --seat-selected: #7f1d1d;
   --seat-sold: #cbd5e1;
+  /* Phone by default; iPad / tablet widen the shell */
+  --shell-max: 430px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --shell-max: 820px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --shell-max: 980px;
+  }
 }
 
 @theme inline {
@@ -41,10 +55,12 @@ body {
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: #e2e8f0;
   color: var(--ink);
   font-family: var(--font-manrope), system-ui, sans-serif;
   overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button,
@@ -52,6 +68,7 @@ input,
 select,
 textarea {
   font: inherit;
+  touch-action: manipulation;
 }
 
 @keyframes rise-in {
@@ -101,14 +118,36 @@ textarea {
 
 .mobile-shell {
   width: 100%;
-  max-width: 430px;
+  max-width: var(--shell-max);
   margin: 0 auto;
   min-height: 100dvh;
+  min-height: 100svh;
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(127, 29, 29, 0.12), transparent 55%),
     linear-gradient(180deg, #f8fafc 0%, var(--bg) 40%, #eef1f5 100%);
   position: relative;
-  overflow: hidden;
+  overflow-x: clip;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+@media (min-width: 768px) {
+  .mobile-shell {
+    border-left: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    box-shadow: 0 0 48px rgba(15, 23, 42, 0.08);
+  }
+}
+
+/* Fixed bars / sheets aligned to the same shell width */
+.shell-fixed {
+  width: 100%;
+  max-width: var(--shell-max);
+}
+
+.shell-dock {
+  width: calc(100% - 2.5rem);
+  max-width: min(var(--shell-max) - 2.5rem, calc(100% - 2.5rem));
 }
 
 .stage-curtain {
@@ -119,4 +158,10 @@ textarea {
 
 .safe-bottom {
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 768px) {
+  .safe-bottom {
+    padding-bottom: calc(6.25rem + env(safe-area-inset-bottom));
+  }
 }

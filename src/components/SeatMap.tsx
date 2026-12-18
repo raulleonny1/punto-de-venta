@@ -27,15 +27,15 @@ export function SeatMap({ seats, rows, cols, selected, onToggle }: Props) {
         <div
           className="mx-auto grid gap-2"
           style={{
-            gridTemplateColumns: `1.4rem repeat(${cols}, minmax(2rem, 1fr))`,
-            minWidth: Math.max(280, cols * 36),
+            gridTemplateColumns: `1.4rem repeat(${cols}, minmax(2.25rem, 1fr))`,
+            minWidth: Math.max(280, cols * 44),
           }}
         >
           <div />
           {Array.from({ length: cols }, (_, i) => (
             <div
               key={`h-${i}`}
-              className="text-center text-[10px] font-semibold text-ink-muted"
+              className="text-center text-[10px] font-semibold text-ink-muted md:text-xs"
             >
               {i + 1}
             </div>
@@ -43,7 +43,7 @@ export function SeatMap({ seats, rows, cols, selected, onToggle }: Props) {
 
           {rowLetters.map((row) => (
             <div key={row} className="contents">
-              <div className="flex items-center justify-center text-xs font-bold text-ink">
+              <div className="flex items-center justify-center text-xs font-bold text-ink md:text-sm">
                 {row}
               </div>
               {Array.from({ length: cols }, (_, i) => {
@@ -62,7 +62,7 @@ export function SeatMap({ seats, rows, cols, selected, onToggle }: Props) {
                     type="button"
                     disabled={sold}
                     onClick={() => onToggle(seat)}
-                    className={`h-8 rounded-md text-[10px] font-bold transition ${
+                    className={`h-9 rounded-md text-[10px] font-bold transition md:h-11 md:text-xs ${
                       sold
                         ? "cursor-not-allowed bg-seat-sold text-ink-muted"
                         : isSelected

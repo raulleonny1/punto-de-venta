@@ -35,7 +35,7 @@ export function BottomNav() {
     links.length <= 3 ? "grid-cols-3" : links.length === 4 ? "grid-cols-4" : "grid-cols-5";
 
   return (
-    <nav className="fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 border-t border-line bg-bg-elevated/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md">
+    <nav className="shell-fixed fixed bottom-0 left-1/2 z-40 -translate-x-1/2 border-t border-line bg-bg-elevated/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md md:px-4 md:pt-2.5">
       <ul className={`grid ${cols} gap-1`}>
         {links.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -43,7 +43,7 @@ export function BottomNav() {
             <li key={href}>
               <Link
                 href={href}
-                className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold tracking-wide transition ${
+                className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 text-[11px] font-semibold tracking-wide transition md:min-h-14 md:text-xs ${
                   active
                     ? "bg-accent-soft text-accent"
                     : "text-ink-muted hover:text-ink"

@@ -50,8 +50,8 @@ export function BarcodeScanner({ onScan, onClose }: Props) {
   }, [onScan]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-4">
-      <div className="animate-rise w-full max-w-[430px] overflow-hidden rounded-3xl bg-bg-elevated shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/55 p-4 md:items-center">
+      <div className="shell-fixed animate-rise w-full overflow-hidden rounded-3xl bg-bg-elevated shadow-2xl md:max-w-[560px]">
         <div className="flex items-center justify-between border-b border-line px-4 py-3">
           <h2 className="font-display text-xl text-ink">Escanear código</h2>
           <button

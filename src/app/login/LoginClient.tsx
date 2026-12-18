@@ -35,15 +35,15 @@ export default function LoginClient() {
   }
 
   return (
-    <div
-      style={{
-        maxWidth: 430,
-        margin: "0 auto",
-        minHeight: "100dvh",
-        background: "#f3f4f6",
-      }}
-    >
-      <div style={{ position: "relative", padding: "56px 24px 40px" }}>
+    <div className="mobile-shell" style={{ background: "#f3f4f6" }}>
+      <div
+        style={{
+          position: "relative",
+          padding: "56px 24px 40px",
+          maxWidth: 560,
+          margin: "0 auto",
+        }}
+      >
         <div
           aria-hidden
           style={{
@@ -82,7 +82,7 @@ export default function LoginClient() {
           <p
             style={{
               margin: "12px 0 0",
-              maxWidth: 256,
+              maxWidth: 320,
               fontSize: 14,
               color: "rgba(255,255,255,0.8)",
             }}

@@ -85,7 +85,7 @@ export default function SellPage() {
             onChange={(e) => setCode(e.target.value)}
             inputMode="numeric"
             placeholder="Escanear o escribir…"
-            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 outline-none ring-accent focus:ring-2"
+            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 text-base outline-none ring-accent focus:ring-2 md:py-4"
           />
           <button
             type="button"
@@ -114,7 +114,7 @@ export default function SellPage() {
             {products.length} activos
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p) => (
             <button
               key={p.id}
@@ -125,7 +125,7 @@ export default function SellPage() {
                 setTimeout(() => setFlash(false), 700);
                 setMessage(`+ ${p.name}`);
               }}
-              className="rounded-3xl border border-line bg-bg-elevated p-4 text-left transition active:scale-[0.98]"
+              className="min-h-[7.5rem] rounded-3xl border border-line bg-bg-elevated p-4 text-left transition active:scale-[0.98] md:p-5"
             >
               <p className="line-clamp-2 min-h-[2.5rem] font-semibold text-ink">
                 {p.name}
@@ -177,15 +177,15 @@ export default function SellPage() {
         <button
           type="button"
           onClick={() => setCartOpen(true)}
-          className="fixed bottom-[5.5rem] left-1/2 z-30 flex w-[calc(100%-2.5rem)] max-w-[390px] -translate-x-1/2 items-center justify-between rounded-2xl bg-accent px-5 py-4 text-white shadow-lg shadow-accent/30"
+          className="shell-dock fixed bottom-[5.5rem] left-1/2 z-30 flex -translate-x-1/2 items-center justify-between rounded-2xl bg-accent px-5 py-4 text-white shadow-lg shadow-accent/30 md:bottom-[6.5rem] md:py-5"
         >
-          <span className="font-semibold">{count} en carrito</span>
-          <span className="font-display text-xl">{formatMoney(total)}</span>
+          <span className="font-semibold md:text-lg">{count} en carrito</span>
+          <span className="font-display text-xl md:text-2xl">{formatMoney(total)}</span>
         </button>
       ) : null}
 
       {receiptId ? (
-        <div className="fixed inset-x-0 top-4 z-40 mx-auto w-[calc(100%-2rem)] max-w-[400px] animate-rise rounded-2xl bg-ink px-4 py-3 text-sm text-white">
+        <div className="shell-dock fixed top-4 left-1/2 z-40 -translate-x-1/2 animate-rise rounded-2xl bg-ink px-4 py-3 text-sm text-white md:text-base">
           Venta {receiptId.slice(0, 8)} registrada
           <button
             type="button"

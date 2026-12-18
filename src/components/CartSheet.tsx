@@ -61,8 +61,8 @@ export function CartSheet({ open, onClose, onSold, onSentToCashier }: Props) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50">
-      <div className="animate-rise flex max-h-[88dvh] w-full max-w-[430px] flex-col rounded-t-3xl bg-bg-elevated shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-6">
+      <div className="shell-fixed animate-rise flex max-h-[88dvh] w-full flex-col rounded-t-3xl bg-bg-elevated shadow-2xl md:max-h-[80dvh] md:rounded-3xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-ink-muted">
@@ -108,17 +108,17 @@ export function CartSheet({ open, onClose, onSold, onSentToCashier }: Props) {
                       <div className="mt-2 flex items-center gap-2">
                         <button
                           type="button"
-                          className="h-8 w-8 rounded-lg bg-bg text-lg font-bold"
+                          className="h-10 w-10 rounded-lg bg-bg text-lg font-bold md:h-11 md:w-11"
                           onClick={() => setQty(key, item.qty - 1)}
                         >
                           −
                         </button>
-                        <span className="w-6 text-center font-semibold">
+                        <span className="w-8 text-center font-semibold md:text-lg">
                           {item.qty}
                         </span>
                         <button
                           type="button"
-                          className="h-8 w-8 rounded-lg bg-bg text-lg font-bold"
+                          className="h-10 w-10 rounded-lg bg-bg text-lg font-bold md:h-11 md:w-11"
                           onClick={() => setQty(key, item.qty + 1)}
                         >
                           +

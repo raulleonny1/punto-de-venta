@@ -152,7 +152,7 @@ export default function CajaPage() {
             onChange={(e) => setCode(e.target.value)}
             inputMode="numeric"
             placeholder="Ej. 482917"
-            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 font-mono text-lg tracking-wider outline-none ring-accent focus:ring-2"
+            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 font-mono text-lg tracking-wider outline-none ring-accent focus:ring-2 md:py-4 md:text-xl"
           />
           <button
             type="button"
@@ -191,13 +191,13 @@ export default function CajaPage() {
           No hay pedidos pendientes de vendedores.
         </p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid gap-3 md:grid-cols-2">
           {pending.map((sale) => (
             <li key={sale.id}>
               <button
                 type="button"
                 onClick={() => setSelected(sale)}
-                className="w-full rounded-3xl border border-line bg-bg-elevated p-4 text-left active:scale-[0.99]"
+                className="w-full rounded-3xl border border-line bg-bg-elevated p-4 text-left active:scale-[0.99] md:min-h-[8.5rem] md:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -225,8 +225,8 @@ export default function CajaPage() {
       )}
 
       {selected ? (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50">
-          <div className="w-full max-w-[430px] rounded-t-3xl bg-bg-elevated p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 md:items-center md:p-6">
+          <div className="shell-fixed w-full rounded-t-3xl bg-bg-elevated p-5 shadow-2xl md:max-w-[560px] md:rounded-3xl md:p-6">
             <div className="mb-4 flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">

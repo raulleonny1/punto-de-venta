@@ -115,7 +115,7 @@ export default function EventDetailPage() {
         <button
           type="button"
           onClick={() => setCartOpen(true)}
-          className="fixed bottom-[5.5rem] left-1/2 z-30 flex w-[calc(100%-2.5rem)] max-w-[390px] -translate-x-1/2 items-center justify-between rounded-2xl bg-accent px-5 py-4 text-white shadow-lg shadow-accent/30"
+          className="shell-dock fixed bottom-[5.5rem] left-1/2 z-30 flex -translate-x-1/2 items-center justify-between rounded-2xl bg-accent px-5 py-4 text-white shadow-lg shadow-accent/30 md:bottom-[6.5rem] md:py-5"
         >
           <span className="font-semibold">
             {selected.length} asiento{selected.length === 1 ? "" : "s"}
