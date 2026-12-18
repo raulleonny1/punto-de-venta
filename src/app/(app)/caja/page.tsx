@@ -133,6 +133,10 @@ export default function CajaPage() {
           Cobros
         </p>
         <h1 className="mt-1 font-display text-4xl text-ink">Caja</h1>
+        <p className="mt-2 text-sm text-ink-muted">
+          Ingresa el número de la venta del vendedor y saldrán los productos a
+          cobrar.
+        </p>
       </header>
 
       <form
@@ -140,15 +144,15 @@ export default function CajaPage() {
         className="mb-4 rounded-3xl border border-line bg-bg-elevated p-3"
       >
         <label className="mb-2 block px-1 text-xs font-bold uppercase tracking-wider text-ink-muted">
-          Ticket, código o cámara
+          Número de venta
         </label>
         <div className="flex gap-2">
           <input
             value={code}
             onChange={(e) => setCode(e.target.value)}
             inputMode="numeric"
-            placeholder="Código de ticket o producto…"
-            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 outline-none ring-accent focus:ring-2"
+            placeholder="Ej. 482917"
+            className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3.5 font-mono text-lg tracking-wider outline-none ring-accent focus:ring-2"
           />
           <button
             type="button"
@@ -161,7 +165,7 @@ export default function CajaPage() {
             type="submit"
             className="rounded-2xl bg-accent px-4 font-semibold text-white"
           >
-            OK
+            Buscar
           </button>
         </div>
         {message ? (
@@ -226,13 +230,13 @@ export default function CajaPage() {
             <div className="mb-4 flex items-start justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  Ticket
+                  Venta a cobrar
                 </p>
                 <p className="font-mono text-2xl font-bold text-accent">
                   {selected.ticketCode}
                 </p>
                 <p className="mt-1 text-sm text-ink-muted">
-                  {selected.sellerName ?? "Vendedor"}
+                  Vendedor: {selected.sellerName ?? "—"}
                 </p>
               </div>
               <button
@@ -244,7 +248,10 @@ export default function CajaPage() {
               </button>
             </div>
 
-            <ul className="mb-4 max-h-48 space-y-2 overflow-y-auto">
+            <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
+              Productos
+            </p>
+            <ul className="mb-4 max-h-48 space-y-2 overflow-y-auto rounded-2xl bg-bg p-3">
               {selected.items.map((item, idx) => (
                 <li
                   key={`${item.name}-${idx}`}

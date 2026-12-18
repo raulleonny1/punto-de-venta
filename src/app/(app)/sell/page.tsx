@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { CartSheet } from "@/components/CartSheet";
+import { TicketCodeModal } from "@/components/TicketCodeModal";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { formatMoney, productDeal } from "@/lib/format";
@@ -10,7 +11,7 @@ import { findProductByCode, listProducts } from "@/lib/products";
 import type { Product } from "@/lib/types";
 
 export default function SellPage() {
-  const { profile } = useAuth();
+  const { profile, isSeller, canCharge } = useAuth();
   const { addProduct, count, total } = useCart();
   const [products, setProducts] = useState<Product[]>([]);
   const [code, setCode] = useState("");
@@ -59,9 +60,14 @@ export default function SellPage() {
     <div className="px-5 pt-8">
       <header className="animate-rise mb-6">
         <p className="text-xs font-bold uppercase tracking-[0.22em] text-ink-muted">
-          Hola, {profile?.name ?? "cajero"}
+          Hola, {profile?.name ?? "usuario"}
         </p>
         <h1 className="mt-1 font-display text-4xl text-ink">Vender</h1>
+        {isSeller && !canCharge ? (
+          <p className="mt-2 text-sm text-ink-muted">
+            Marca productos y envía a caja. Te saldrá un número para cobrar.
+          </p>
+        ) : null}
       </header>
 
       <form
@@ -192,17 +198,10 @@ export default function SellPage() {
       ) : null}
 
       {ticketCode ? (
-        <div className="fixed inset-x-0 top-4 z-40 mx-auto w-[calc(100%-2rem)] max-w-[400px] animate-rise rounded-2xl bg-ink px-4 py-3 text-sm text-white">
-          Enviado a caja · ticket{" "}
-          <span className="font-mono font-bold tracking-wider">{ticketCode}</span>
-          <button
-            type="button"
-            className="ml-3 font-semibold underline"
-            onClick={() => setTicketCode(null)}
-          >
-            OK
-          </button>
-        </div>
+        <TicketCodeModal
+          code={ticketCode}
+          onClose={() => setTicketCode(null)}
+        />
       ) : null}
 
       {scannerOpen ? (
