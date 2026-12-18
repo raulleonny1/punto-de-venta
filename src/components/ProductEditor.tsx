@@ -12,7 +12,7 @@ import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
 import { listAttributes, listCategories } from "@/lib/catalog";
 import { firebaseErrorMessage } from "@/lib/firebaseErrors";
-import { uploadProductImage } from "@/lib/productImages";
+import { compressProductImage } from "@/lib/productImages";
 import {
   createProduct,
   getNextProductCode,
@@ -149,19 +149,18 @@ export function ProductEditor(props: Props) {
         active,
       };
 
+      let nextImage = imageUrl || undefined;
+      if (imageFile) {
+        nextImage = await compressProductImage(imageFile);
+      }
+
       if (props.mode === "create") {
-        const id = await createProduct(payload);
-        if (imageFile) {
-          const url = await uploadProductImage(imageFile, id);
-          await updateProduct(id, { imageUrl: url });
-        }
+        await createProduct({ ...payload, imageUrl: nextImage });
       } else {
-        const id = props.product.id;
-        let nextImage = imageUrl || undefined;
-        if (imageFile) {
-          nextImage = await uploadProductImage(imageFile, id);
-        }
-        await updateProduct(id, { ...payload, imageUrl: nextImage });
+        await updateProduct(props.product.id, {
+          ...payload,
+          imageUrl: nextImage,
+        });
       }
       router.replace("/catalog");
       router.refresh();
