@@ -1,125 +1,196 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
 
 type Props = {
   onScan: (code: string) => void;
   onClose: () => void;
 };
 
+type BarcodeDetectorLike = {
+  detect: (
+    source: ImageBitmapSource,
+  ) => Promise<Array<{ rawValue?: string }>>;
+};
+
+function getBarcodeDetector():
+  | (new (options?: { formats?: string[] }) => BarcodeDetectorLike)
+  | null {
+  if (typeof window === "undefined") return null;
+  const Ctor = (
+    window as unknown as {
+      BarcodeDetector?: new (options?: {
+        formats?: string[];
+      }) => BarcodeDetectorLike;
+    }
+  ).BarcodeDetector;
+  return Ctor ?? null;
+}
+
 export function BarcodeScanner({ onScan, onClose }: Props) {
+  const reactId = useId().replace(/:/g, "");
+  const elementId = `scan-${reactId}`;
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const onScanRef = useRef(onScan);
+  const handledRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState("Preparando cámara…");
   const [manual, setManual] = useState("");
+  const [mode, setMode] = useState<"native" | "lib" | "none">("none");
 
   onScanRef.current = onScan;
 
   useEffect(() => {
     let cancelled = false;
-    let scanner: {
-      stop: () => Promise<void>;
-      clear: () => void;
-      isScanning?: boolean;
-    } | null = null;
+    let stream: MediaStream | null = null;
+    let raf = 0;
+    let html5:
+      | { stop: () => Promise<void>; clear: () => void }
+      | null = null;
+
+    function finish(code: string) {
+      const value = code.trim();
+      if (!value || handledRef.current || cancelled) return;
+      handledRef.current = true;
+      onScanRef.current(value);
+    }
+
+    async function startNative(): Promise<boolean> {
+      const Detector = getBarcodeDetector();
+      const video = videoRef.current;
+      if (!Detector || !video) return false;
+
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: "environment" },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+      });
+      if (cancelled) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+
+      video.srcObject = stream;
+      video.setAttribute("playsinline", "true");
+      video.muted = true;
+      await video.play();
+
+      const detector = new Detector({
+        formats: [
+          "ean_13",
+          "ean_8",
+          "upc_a",
+          "upc_e",
+          "code_128",
+          "code_39",
+          "codabar",
+          "itf",
+          "qr_code",
+        ],
+      });
+
+      const tick = async () => {
+        if (cancelled || handledRef.current) return;
+        try {
+          if (video.readyState >= 2) {
+            const codes = await detector.detect(video);
+            const value = codes[0]?.rawValue;
+            if (value) {
+              finish(value);
+              return;
+            }
+          }
+        } catch {
+          // sigue intentando
+        }
+        raf = window.requestAnimationFrame(() => {
+          void tick();
+        });
+      };
+
+      setMode("native");
+      setStatus("Apunta al código de barras");
+      void tick();
+      return true;
+    }
+
+    async function startHtml5(): Promise<void> {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+      if (!hostRef.current || cancelled) return;
+
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const instance = new Html5Qrcode(elementId, false);
+      html5 = instance;
+
+      const onSuccess = (decoded: string) => finish(decoded);
+
+      try {
+        await instance.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 250, height: 120 } },
+          onSuccess,
+          () => undefined,
+        );
+      } catch {
+        const cams = await Html5Qrcode.getCameras();
+        if (!cams.length) {
+          throw new Error("No se encontró cámara en este dispositivo.");
+        }
+        await instance.start(
+          cams[0].id,
+          { fps: 10, qrbox: { width: 250, height: 120 } },
+          onSuccess,
+          () => undefined,
+        );
+      }
+
+      if (!cancelled) {
+        setMode("lib");
+        setStatus("Apunta al código de barras");
+      }
+    }
 
     async function start() {
-      // Esperar a que el nodo exista en el DOM
-      await new Promise((r) => requestAnimationFrame(() => r(null)));
-      const host = hostRef.current;
-      if (!host || cancelled) return;
-
-      const elementId = host.id;
-      if (!elementId) return;
-
       try {
         if (!window.isSecureContext) {
           throw new Error(
-            "La cámara solo funciona en HTTPS. Abre la app desde el enlace de Vercel.",
+            "La cámara necesita HTTPS. Abre la app desde el enlace de Vercel.",
+          );
+        }
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error(
+            "Este navegador no permite cámara. Escribe el código abajo.",
           );
         }
 
-        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import(
-          "html5-qrcode"
-        );
-        if (cancelled) return;
-
-        const instance = new Html5Qrcode(elementId, {
-          verbose: false,
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.ITF,
-            Html5QrcodeSupportedFormats.QR_CODE,
-          ],
-        });
-        scanner = instance;
-
-        const config = {
-          fps: 8,
-          qrbox: (viewW: number, viewH: number) => ({
-            width: Math.min(280, Math.floor(viewW * 0.85)),
-            height: Math.min(140, Math.floor(viewH * 0.35)),
-          }),
-          aspectRatio: 1.777,
-          disableFlip: false,
-        };
-
-        const onSuccess = (decoded: string) => {
-          const value = decoded.trim();
-          if (!value) return;
-          onScanRef.current(value);
-          void instance.stop().catch(() => undefined);
-        };
-
-        // Cámara trasera primero; si falla, cualquier cámara disponible
+        let ok = false;
         try {
-          await instance.start(
-            { facingMode: { ideal: "environment" } },
-            config,
-            onSuccess,
-            () => undefined,
-          );
+          ok = await startNative();
         } catch {
-          const cameras = await Html5Qrcode.getCameras();
-          if (!cameras.length) {
-            throw new Error("No se encontró ninguna cámara en este dispositivo.");
-          }
-          await instance.start(
-            cameras[cameras.length - 1].id,
-            config,
-            onSuccess,
-            () => undefined,
-          );
+          ok = false;
         }
 
-        if (!cancelled) {
-          setReady(true);
-          setError(null);
+        if (!ok && !cancelled) {
+          await startHtml5();
         }
       } catch (err) {
         if (cancelled) return;
         const msg = err instanceof Error ? err.message : String(err);
+        setMode("none");
         if (/NotAllowed|Permission|denied/i.test(msg)) {
           setError(
-            "Permiso de cámara denegado. Actívalo en Ajustes del navegador o escribe el código abajo.",
+            "Permiso de cámara denegado. En Safari: aA → Sitio web → Cámara → Permitir.",
           );
-        } else if (/NotFound|DevicesNotFound|no.*cámara/i.test(msg)) {
-          setError(
-            "No hay cámara disponible. Escribe el código de barras abajo.",
-          );
-        } else if (/secure|https/i.test(msg)) {
-          setError(msg);
+        } else if (/NotFound|DevicesNotFound/i.test(msg)) {
+          setError("No hay cámara. Escribe el código abajo.");
         } else {
-          setError(
-            "No se pudo abrir la cámara. Escribe el código abajo o prueba en Safari/Chrome.",
-          );
+          setError(msg || "No se pudo iniciar el escáner.");
         }
+        setStatus("Usa el campo de abajo");
       }
     }
 
@@ -127,14 +198,13 @@ export function BarcodeScanner({ onScan, onClose }: Props) {
 
     return () => {
       cancelled = true;
-      if (scanner) {
-        void scanner
-          .stop()
-          .then(() => scanner?.clear())
-          .catch(() => undefined);
+      if (raf) cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+      if (html5) {
+        void html5.stop().catch(() => undefined);
       }
     };
-  }, []);
+  }, [elementId]);
 
   function submitManual(e: FormEvent) {
     e.preventDefault();
@@ -156,30 +226,41 @@ export function BarcodeScanner({ onScan, onClose }: Props) {
             Cerrar
           </button>
         </div>
+
         <div className="p-4">
-          <div
-            ref={hostRef}
-            id="ptv-barcode-scanner"
-            className={`min-h-[220px] overflow-hidden rounded-2xl bg-ink ${
-              ready ? "animate-scan" : ""
-            }`}
-          />
-          {error ? (
-            <p className="mt-3 text-sm text-accent">{error}</p>
-          ) : (
-            <p className="mt-3 text-sm text-ink-muted">
-              {ready
-                ? "Apunta al código de barras."
-                : "Abriendo cámara…"}
-            </p>
-          )}
+          <div className="relative min-h-[240px] overflow-hidden rounded-2xl bg-ink">
+            <video
+              ref={videoRef}
+              className={`absolute inset-0 h-full w-full object-cover ${
+                mode === "native" ? "block" : "hidden"
+              }`}
+              playsInline
+              muted
+              autoPlay
+            />
+            <div
+              ref={hostRef}
+              id={elementId}
+              className={`min-h-[240px] ${mode === "lib" ? "block" : "hidden"}`}
+            />
+            {mode === "none" && !error ? (
+              <div className="flex min-h-[240px] items-center justify-center px-4 text-center text-sm text-white/80">
+                {status}
+              </div>
+            ) : null}
+          </div>
+
+          <p className={`mt-3 text-sm ${error ? "text-accent" : "text-ink-muted"}`}>
+            {error ?? status}
+          </p>
 
           <form onSubmit={submitManual} className="mt-4 flex gap-2">
             <input
               value={manual}
               onChange={(e) => setManual(e.target.value)}
               inputMode="numeric"
-              placeholder="O escribe el código…"
+              autoComplete="off"
+              placeholder="Escribe o pega el código…"
               className="min-w-0 flex-1 rounded-2xl border border-line bg-bg px-4 py-3 text-base outline-none ring-accent focus:ring-2"
             />
             <button
