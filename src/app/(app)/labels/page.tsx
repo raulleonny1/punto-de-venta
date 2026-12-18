@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LabelBarcode } from "@/components/LabelBarcode";
 import { useAuth } from "@/context/AuthContext";
 import { formatMoney, productDeal } from "@/lib/format";
@@ -8,6 +8,7 @@ import {
   loadLabelQueue,
   loadPrintedIds,
   markPrinted,
+  restorePrintedToQueue,
   saveLabelQueue,
 } from "@/lib/labelQueue";
 import { productImageSrc } from "@/lib/productImages";
@@ -30,11 +31,11 @@ export default function LabelsPage() {
   const [queueIds, setQueueIds] = useState<string[]>([]);
   const [printedIds, setPrintedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
   const [saveState, setSaveState] = useState<
     "idle" | "saving" | "saved" | "error"
   >("idle");
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const skipFirstSave = useRef(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -49,39 +50,20 @@ export default function LabelsPage() {
         setProducts(items);
         setQueueIds(queue);
         setPrintedIds(printed);
+        if (queue.length > 0) setSaveState("saved");
       } catch {
         if (!cancelled) setProducts([]);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setReady(true);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
   }, []);
-
-  const persistQueue = useCallback(async (ids: string[]) => {
-    if (saveTimer.current) clearTimeout(saveTimer.current);
-    setSaveState("saving");
-    try {
-      await saveLabelQueue(ids);
-      setSaveState("saved");
-    } catch {
-      setSaveState("error");
-    }
-  }, []);
-
-  function updateQueue(updater: (prev: string[]) => string[]) {
-    setQueueIds((prev) => {
-      const next = updater(prev);
-      if (!skipFirstSave.current) void persistQueue(next);
-      return next;
-    });
-  }
-
-  useEffect(() => {
-    if (!loading) skipFirstSave.current = false;
-  }, [loading]);
 
   const byId = useMemo(() => {
     const map = new Map<string, Product>();
@@ -92,7 +74,6 @@ export default function LabelsPage() {
   const printedSet = useMemo(() => new Set(printedIds), [printedIds]);
   const queueSet = useMemo(() => new Set(queueIds), [queueIds]);
 
-  /** Solo productos aún no elegidos ni impresos. */
   const available = useMemo(
     () =>
       products.filter(
@@ -113,6 +94,15 @@ export default function LabelsPage() {
     return list;
   }, [queueIds, byId]);
 
+  const printedProducts = useMemo(() => {
+    const list: Product[] = [];
+    for (const id of printedIds) {
+      const p = byId.get(id);
+      if (p && productCode(p)) list.push(p);
+    }
+    return list;
+  }, [printedIds, byId]);
+
   const labels = queuedProducts;
 
   const sheets = useMemo(() => {
@@ -128,40 +118,90 @@ export default function LabelsPage() {
     return pages;
   }, [labels]);
 
-  function selectProduct(id: string) {
-    updateQueue((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  async function selectProduct(id: string) {
+    if (!ready || busyId) return;
+    const next = queueIds.includes(id) ? queueIds : [...queueIds, id];
+    setBusyId(id);
+    setSaveState("saving");
+    // Optimista: ya se ve en cola
+    setQueueIds(next);
+    try {
+      await saveLabelQueue(next);
+      setSaveState("saved");
+    } catch {
+      setQueueIds(queueIds);
+      setSaveState("error");
+      alert(
+        "No se pudo guardar. Publica firestore.rules (colección settings) e inténtalo de nuevo.",
+      );
+    } finally {
+      setBusyId(null);
+    }
   }
 
-  function removeFromQueue(id: string) {
-    updateQueue((prev) => prev.filter((x) => x !== id));
-  }
-
-  function clearQueue() {
-    if (!confirm("¿Quitar todos de la cola guardada?")) return;
-    updateQueue(() => []);
-  }
-
-  /** Confirma y guarda la cola para imprimir después (no abre la impresora). */
-  async function saveForLaterPrint() {
-    if (queueIds.length === 0) return;
+  async function removeFromQueue(id: string) {
+    if (!ready) return;
+    const next = queueIds.filter((x) => x !== id);
+    setQueueIds(next);
     setSaveState("saving");
     try {
-      await saveLabelQueue(queueIds);
+      await saveLabelQueue(next);
       setSaveState("saved");
-      alert(
-        `Cola guardada con ${queueIds.length} producto(s).\n\nCuando quieras, vuelve a Imprimir y pulsa "Imprimir en papel".`,
-      );
     } catch {
       setSaveState("error");
     }
   }
 
-  /** Abre el diálogo de impresión; solo marca como hechos si confirmas. */
-  async function printOnPaper() {
-    if (labels.length === 0) return;
+  async function clearQueue() {
+    if (!confirm("¿Vaciar la cola guardada?")) return;
+    setQueueIds([]);
+    setSaveState("saving");
+    try {
+      await saveLabelQueue([]);
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+    }
+  }
+
+  async function restoreAllPrinted() {
+    if (printedIds.length === 0) return;
     if (
       !confirm(
-        `Se abrirá la impresión de ${labels.length} etiqueta(s).\n\n¿Continuar?`,
+        `Se devolverán ${printedIds.length} producto(s) a la cola para imprimir. ¿Continuar?`,
+      )
+    ) {
+      return;
+    }
+    setSaveState("saving");
+    try {
+      const { queue, printed } = await restorePrintedToQueue(printedIds);
+      setQueueIds(queue);
+      setPrintedIds(printed);
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+      alert("No se pudo recuperar. Revisa reglas de Firebase (settings).");
+    }
+  }
+
+  async function printOnPaper() {
+    if (labels.length === 0) return;
+
+    // Asegura que esté guardado antes de imprimir
+    setSaveState("saving");
+    try {
+      await saveLabelQueue(queueIds);
+      setSaveState("saved");
+    } catch {
+      setSaveState("error");
+      alert("No se pudo guardar la cola. No se imprime hasta que se guarde.");
+      return;
+    }
+
+    if (
+      !confirm(
+        `Se abrirá la impresión de ${labels.length} etiqueta(s).\n\nLa cola sigue guardada hasta que confirmes que salieron bien.`,
       )
     ) {
       return;
@@ -171,7 +211,7 @@ export default function LabelsPage() {
 
     if (
       !confirm(
-        "¿Se imprimieron bien?\n\nSi dices OK, saldrán de la cola y ya no aparecerán en Elegir.",
+        "¿Se imprimieron bien?\n\nOK = quitarlos de la cola.\nCancelar = se quedan guardados para volver a imprimir.",
       )
     ) {
       return;
@@ -181,7 +221,7 @@ export default function LabelsPage() {
     try {
       await markPrinted(ids);
       setPrintedIds((prev) => Array.from(new Set([...prev, ...ids])));
-      setQueueIds([]);
+      setQueueIds((prev) => prev.filter((id) => !ids.includes(id)));
       setSaveState("saved");
     } catch {
       setSaveState("error");
@@ -200,12 +240,10 @@ export default function LabelsPage() {
     saveState === "saving"
       ? "Guardando cola…"
       : saveState === "saved"
-        ? `Cola guardada (${queueIds.length}). Puedes imprimir en papel cuando quieras.`
+        ? `Cola guardada: ${queueIds.length} producto(s). Puedes salir y volver a imprimir.`
         : saveState === "error"
-          ? "No se pudo guardar. Publica firestore.rules (settings)."
-          : queueIds.length > 0
-            ? `${queueIds.length} elegidos — pulsa Guardar para imprimir`
-            : "Selecciona productos";
+          ? "Error al guardar. Publica firestore.rules (settings)."
+          : "Elige productos — se guardan al tocar Elegir";
 
   return (
     <div className="labels-app">
@@ -216,8 +254,8 @@ export default function LabelsPage() {
           </p>
           <h1 className="mt-1 font-display text-4xl text-ink">Imprimir</h1>
           <p className="mt-2 text-sm text-ink-muted">
-            1) Elige productos 2) Guarda la cola 3) Cuando quieras, Imprimir en
-            papel.
+            Al elegir se guarda solo. Luego pulsa Imprimir en papel cuando
+            quieras.
           </p>
           <p
             className={`mt-2 rounded-2xl px-3 py-2 text-sm font-medium ${
@@ -234,26 +272,19 @@ export default function LabelsPage() {
           <section className="mb-8">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-2xl text-ink">
-                Cola ({queuedProducts.length})
+                Cola guardada ({queuedProducts.length})
               </h2>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => void saveForLaterPrint()}
-                  className="rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white"
-                >
-                  Guardar para imprimir
-                </button>
-                <button
-                  type="button"
                   onClick={() => void printOnPaper()}
-                  className="rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white"
+                  className="rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white"
                 >
                   Imprimir en papel
                 </button>
                 <button
                   type="button"
-                  onClick={clearQueue}
+                  onClick={() => void clearQueue()}
                   className="rounded-xl bg-bg-elevated px-3 py-2 text-sm font-semibold"
                 >
                   Vaciar cola
@@ -278,7 +309,7 @@ export default function LabelsPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => removeFromQueue(p.id)}
+                      onClick={() => void removeFromQueue(p.id)}
                       className="shrink-0 rounded-lg bg-bg px-2 py-1 text-[11px] font-bold text-ink-muted"
                     >
                       Quitar
@@ -287,6 +318,28 @@ export default function LabelsPage() {
                 </li>
               ))}
             </ul>
+          </section>
+        ) : (
+          <p className="mb-6 rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-ink-muted">
+            La cola está vacía. Elige productos abajo; se guardan al tocarlos.
+          </p>
+        )}
+
+        {printedProducts.length > 0 ? (
+          <section className="mb-8 rounded-3xl border border-line bg-bg-elevated p-4">
+            <h2 className="font-display text-xl text-ink">
+              Ya impresos ({printedProducts.length})
+            </h2>
+            <p className="mt-1 text-sm text-ink-muted">
+              Si desaparecieron sin querer, recupéralos a la cola.
+            </p>
+            <button
+              type="button"
+              onClick={() => void restoreAllPrinted()}
+              className="mt-3 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white"
+            >
+              Devolver a la cola para imprimir
+            </button>
           </section>
         ) : null}
 
@@ -298,8 +351,7 @@ export default function LabelsPage() {
             <p className="text-ink-muted">Cargando productos…</p>
           ) : available.length === 0 ? (
             <p className="py-6 text-sm text-ink-muted">
-              No hay productos pendientes. Los elegidos o ya impresos no se
-              muestran aquí.
+              No hay productos pendientes por elegir.
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -307,8 +359,9 @@ export default function LabelsPage() {
                 <li key={p.id}>
                   <button
                     type="button"
-                    onClick={() => selectProduct(p.id)}
-                    className="w-full overflow-hidden rounded-2xl border border-line bg-bg-elevated text-left transition active:scale-[0.98]"
+                    disabled={!ready || busyId === p.id}
+                    onClick={() => void selectProduct(p.id)}
+                    className="w-full overflow-hidden rounded-2xl border border-line bg-bg-elevated text-left transition active:scale-[0.98] disabled:opacity-60"
                   >
                     <ProductThumb product={p} />
                     <span className="block p-3">
@@ -322,7 +375,7 @@ export default function LabelsPage() {
                           : ""}
                       </span>
                       <span className="mt-2 block text-[11px] font-bold uppercase tracking-wide text-accent">
-                        Elegir
+                        {busyId === p.id ? "Guardando…" : "Elegir"}
                       </span>
                     </span>
                   </button>
