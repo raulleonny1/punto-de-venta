@@ -15,7 +15,7 @@ export const CURRENCY_OPTIONS: Array<{
 ];
 
 const STORAGE_KEY = "ptv-currency";
-const DEFAULT_CURRENCY: AppCurrency = "USD";
+const DEFAULT_CURRENCY: AppCurrency = "EUR";
 
 let activeCurrency: AppCurrency = DEFAULT_CURRENCY;
 const listeners = new Set<() => void>();
