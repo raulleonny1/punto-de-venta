@@ -38,6 +38,7 @@ export type Product = {
   barcode?: string;
   sku?: string;
   imageUrl?: string;
+  description?: string;
   categoryId?: string;
   categoryName?: string;
   color?: string;

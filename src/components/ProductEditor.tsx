@@ -12,6 +12,7 @@ import { BarcodeScanner } from "@/components/BarcodeScanner";
 import { useAuth } from "@/context/AuthContext";
 import { listAttributes, listCategories } from "@/lib/catalog";
 import { firebaseErrorMessage } from "@/lib/firebaseErrors";
+import { uploadProductImage } from "@/lib/productImages";
 import {
   createProduct,
   getNextProductCode,
@@ -33,6 +34,7 @@ export function ProductEditor(props: Props) {
   const isCreate = props.mode === "create";
 
   const [name, setName] = useState(existing?.name ?? "");
+  const [description, setDescription] = useState(existing?.description ?? "");
   const [priceNormal, setPriceNormal] = useState(
     existing?.priceNormal?.toString() ?? "",
   );
@@ -47,6 +49,9 @@ export function ProductEditor(props: Props) {
   const [code, setCode] = useState(existing?.barcode || existing?.sku || "");
   const [codeManual, setCodeManual] = useState(!isCreate);
   const [active, setActive] = useState(existing?.active ?? true);
+  const [imageUrl, setImageUrl] = useState(existing?.imageUrl ?? "");
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState(existing?.imageUrl ?? "");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -126,9 +131,11 @@ export function ProductEditor(props: Props) {
       }
 
       const selectedCategory = categories.find((c) => c.id === categoryId);
+      const desc = description.trim();
 
       const payload = {
         name: name.trim(),
+        description: desc || undefined,
         price: salePrice,
         priceNormal: normalPrice,
         stock: Number(stock),
@@ -138,12 +145,23 @@ export function ProductEditor(props: Props) {
         categoryName: selectedCategory?.name,
         color: color.trim() || undefined,
         size: size.trim() || undefined,
+        imageUrl: imageUrl || undefined,
         active,
       };
+
       if (props.mode === "create") {
-        await createProduct(payload);
+        const id = await createProduct(payload);
+        if (imageFile) {
+          const url = await uploadProductImage(imageFile, id);
+          await updateProduct(id, { imageUrl: url });
+        }
       } else {
-        await updateProduct(props.product.id, payload);
+        const id = props.product.id;
+        let nextImage = imageUrl || undefined;
+        if (imageFile) {
+          nextImage = await uploadProductImage(imageFile, id);
+        }
+        await updateProduct(id, { ...payload, imageUrl: nextImage });
       }
       router.replace("/catalog");
       router.refresh();
@@ -152,6 +170,13 @@ export function ProductEditor(props: Props) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function onPickImage(file: File | null) {
+    if (!file) return;
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setError(null);
   }
 
   return (
@@ -166,6 +191,48 @@ export function ProductEditor(props: Props) {
       </header>
 
       <form onSubmit={onSubmit} className="animate-rise space-y-4">
+        <Field label="Foto">
+          <div className="overflow-hidden rounded-3xl border border-line bg-bg-elevated">
+            {imagePreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={imagePreview}
+                alt="Vista previa del producto"
+                className="h-48 w-full object-cover"
+              />
+            ) : (
+              <div className="flex h-40 items-center justify-center text-sm text-ink-muted">
+                Sin foto todavía
+              </div>
+            )}
+            <div className="flex gap-2 border-t border-line p-3">
+              <label className="flex-1 cursor-pointer rounded-2xl bg-ink px-4 py-3 text-center text-sm font-bold text-white">
+                {imagePreview ? "Cambiar foto" : "Subir foto"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => onPickImage(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {imagePreview ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImageFile(null);
+                    setImagePreview("");
+                    setImageUrl("");
+                  }}
+                  className="rounded-2xl bg-bg px-4 py-3 text-sm font-semibold text-ink-muted"
+                >
+                  Quitar
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </Field>
+
         <Field label="Nombre">
           <input
             required
@@ -173,6 +240,16 @@ export function ProductEditor(props: Props) {
             onChange={(e) => setName(e.target.value)}
             className={fieldClass}
             placeholder="Camiseta básica"
+          />
+        </Field>
+
+        <Field label="Descripción">
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={3}
+            className={`${fieldClass} resize-y`}
+            placeholder="Material, detalle, talla, notas para el vendedor…"
           />
         </Field>
 

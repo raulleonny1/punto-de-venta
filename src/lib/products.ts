@@ -22,6 +22,7 @@ function mapProduct(id: string, data: DocumentData): Product {
     barcode: data.barcode || undefined,
     sku: data.sku || undefined,
     imageUrl: data.imageUrl || undefined,
+    description: data.description || undefined,
     categoryId: data.categoryId || undefined,
     categoryName: data.categoryName || undefined,
     color: data.color || undefined,
@@ -116,6 +117,7 @@ export async function createProduct(
       barcode: barcode || null,
       sku: sku || null,
       imageUrl: input.imageUrl || null,
+      description: input.description || null,
       categoryId: input.categoryId || null,
       categoryName: input.categoryName || null,
       color: input.color || null,
@@ -141,6 +143,7 @@ function nullableFields(
     "color",
     "size",
     "imageUrl",
+    "description",
   ] as const) {
     if (key in input) {
       payload[key] = input[key] ?? null;

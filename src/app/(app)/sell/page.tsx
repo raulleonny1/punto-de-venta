@@ -125,44 +125,63 @@ export default function SellPage() {
                 setTimeout(() => setFlash(false), 700);
                 setMessage(`+ ${p.name}`);
               }}
-              className="min-h-[7.5rem] rounded-3xl border border-line bg-bg-elevated p-4 text-left transition active:scale-[0.98] md:p-5"
+              className="overflow-hidden rounded-3xl border border-line bg-bg-elevated text-left transition active:scale-[0.98]"
             >
-              <p className="line-clamp-2 min-h-[2.5rem] font-semibold text-ink">
-                {p.name}
-              </p>
-              {(() => {
-                const deal = productDeal(p);
-                return (
-                  <>
-                    {deal.hasSavings ? (
-                      <p className="mt-2 text-xs text-ink-muted line-through">
-                        {formatMoney(deal.normal!)}
+              {p.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={p.imageUrl}
+                  alt=""
+                  className="h-28 w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-20 items-center justify-center bg-bg text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+                  Sin foto
+                </div>
+              )}
+              <div className="p-4 md:p-5">
+                <p className="line-clamp-2 min-h-[2.5rem] font-semibold text-ink">
+                  {p.name}
+                </p>
+                {p.description ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-ink-muted">
+                    {p.description}
+                  </p>
+                ) : null}
+                {(() => {
+                  const deal = productDeal(p);
+                  return (
+                    <>
+                      {deal.hasSavings ? (
+                        <p className="mt-2 text-xs text-ink-muted line-through">
+                          {formatMoney(deal.normal!)}
+                        </p>
+                      ) : (
+                        <div className="mt-2" />
+                      )}
+                      <p className="font-display text-xl text-accent">
+                        {formatMoney(deal.sale)}
                       </p>
-                    ) : (
-                      <div className="mt-2" />
-                    )}
-                    <p className="font-display text-xl text-accent">
-                      {formatMoney(deal.sale)}
-                    </p>
-                    {deal.hasSavings ? (
-                      <p className="text-[11px] font-semibold text-ink-muted">
-                        Ahorro {formatMoney(deal.savings)}
-                      </p>
-                    ) : null}
-                  </>
-                );
-              })()}
-              <p className="mt-1 text-xs text-ink-muted">
-                {[
-                  p.categoryName,
-                  p.color,
-                  p.size,
-                  `Stock ${p.stock}`,
-                  p.sku || p.barcode,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+                      {deal.hasSavings ? (
+                        <p className="text-[11px] font-semibold text-ink-muted">
+                          Ahorro {formatMoney(deal.savings)}
+                        </p>
+                      ) : null}
+                    </>
+                  );
+                })()}
+                <p className="mt-1 text-xs text-ink-muted">
+                  {[
+                    p.categoryName,
+                    p.color,
+                    p.size,
+                    `Stock ${p.stock}`,
+                    p.sku || p.barcode,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
             </button>
           ))}
         </div>

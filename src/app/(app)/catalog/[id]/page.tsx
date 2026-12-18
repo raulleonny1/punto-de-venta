@@ -31,6 +31,7 @@ export default function EditProductPage() {
           barcode: data.barcode,
           sku: data.sku,
           imageUrl: data.imageUrl,
+          description: data.description || undefined,
           categoryId: data.categoryId || undefined,
           categoryName: data.categoryName || undefined,
           color: data.color || undefined,
