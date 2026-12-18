@@ -8,7 +8,7 @@ import {
   loadLabelQueue,
   loadPrintedIds,
   markPrinted,
-  restorePrintedToQueue,
+  recoverEverythingToQueue,
   saveLabelQueue,
 } from "@/lib/labelQueue";
 import { productImageSrc } from "@/lib/productImages";
@@ -41,9 +41,15 @@ export default function LabelsPage() {
     let cancelled = false;
     void (async () => {
       try {
-        const [items, queue, printed] = await Promise.all([
+        // Recupera automáticamente lo elegido/impreso a la cola (no volver a marcar)
+        let queue: string[] = [];
+        try {
+          queue = await recoverEverythingToQueue();
+        } catch {
+          queue = await loadLabelQueue().catch(() => []);
+        }
+        const [items, printed] = await Promise.all([
           listProducts(true),
-          loadLabelQueue().catch(() => [] as string[]),
           loadPrintedIds().catch(() => [] as string[]),
         ]);
         if (cancelled) return;
@@ -93,15 +99,6 @@ export default function LabelsPage() {
     }
     return list;
   }, [queueIds, byId]);
-
-  const printedProducts = useMemo(() => {
-    const list: Product[] = [];
-    for (const id of printedIds) {
-      const p = byId.get(id);
-      if (p && productCode(p)) list.push(p);
-    }
-    return list;
-  }, [printedIds, byId]);
 
   const labels = queuedProducts;
 
@@ -161,27 +158,6 @@ export default function LabelsPage() {
       setSaveState("saved");
     } catch {
       setSaveState("error");
-    }
-  }
-
-  async function restoreAllPrinted() {
-    if (printedIds.length === 0) return;
-    if (
-      !confirm(
-        `Se devolverán ${printedIds.length} producto(s) a la cola para imprimir. ¿Continuar?`,
-      )
-    ) {
-      return;
-    }
-    setSaveState("saving");
-    try {
-      const { queue, printed } = await restorePrintedToQueue(printedIds);
-      setQueueIds(queue);
-      setPrintedIds(printed);
-      setSaveState("saved");
-    } catch {
-      setSaveState("error");
-      alert("No se pudo recuperar. Revisa reglas de Firebase (settings).");
     }
   }
 
@@ -324,24 +300,6 @@ export default function LabelsPage() {
             La cola está vacía. Elige productos abajo; se guardan al tocarlos.
           </p>
         )}
-
-        {printedProducts.length > 0 ? (
-          <section className="mb-8 rounded-3xl border border-line bg-bg-elevated p-4">
-            <h2 className="font-display text-xl text-ink">
-              Ya impresos ({printedProducts.length})
-            </h2>
-            <p className="mt-1 text-sm text-ink-muted">
-              Si desaparecieron sin querer, recupéralos a la cola.
-            </p>
-            <button
-              type="button"
-              onClick={() => void restoreAllPrinted()}
-              className="mt-3 rounded-xl bg-ink px-4 py-2 text-sm font-bold text-white"
-            >
-              Devolver a la cola para imprimir
-            </button>
-          </section>
-        ) : null}
 
         <section>
           <h2 className="mb-3 font-display text-2xl text-ink">
