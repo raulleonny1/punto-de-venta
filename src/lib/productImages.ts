@@ -91,15 +91,10 @@ export async function recompressDataUrl(dataUrl: string): Promise<string> {
   return compressFromImage(await loadImage(dataUrl));
 }
 
-/** Imagen a mostrar en listas (miniatura preferida). */
+/** Imagen a mostrar (miniatura si existe; si no, la foto guardada). */
 export function productImageSrc(product: {
   imageThumb?: string;
   imageUrl?: string;
 }): string | undefined {
-  if (product.imageThumb) return product.imageThumb;
-  // Evita pintar fotos enormes viejas en listas (trababan el teléfono)
-  if (product.imageUrl && product.imageUrl.length < 80_000) {
-    return product.imageUrl;
-  }
-  return undefined;
+  return product.imageThumb || product.imageUrl || undefined;
 }

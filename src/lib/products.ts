@@ -128,12 +128,54 @@ async function listProductsFull(): Promise<Product[]> {
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
 }
 
+let migratingPhotos = false;
+
+/** Pasa fotos viejas (imageUrl) a miniaturas para que las listas vuelvan a ser rápidas. */
+async function migrateLegacyPhotos(products: Product[]): Promise<void> {
+  if (migratingPhotos) return;
+  const pending = products.filter(
+    (p) =>
+      !p.imageThumb &&
+      typeof p.imageUrl === "string" &&
+      p.imageUrl.startsWith("data:image"),
+  );
+  if (pending.length === 0) return;
+
+  migratingPhotos = true;
+  try {
+    const { recompressDataUrl } = await import("./productImages");
+    for (const p of pending) {
+      try {
+        const thumb = await recompressDataUrl(p.imageUrl!);
+        await updateDoc(doc(getDb(), "products", p.id), {
+          imageThumb: thumb,
+          imageUrl: deleteField(),
+          updatedAt: Date.now(),
+        });
+      } catch {
+        // Si no se puede comprimir, al menos no bloqueamos el resto
+      }
+    }
+  } finally {
+    migratingPhotos = false;
+  }
+}
+
 export async function listProducts(activeOnly = false): Promise<Product[]> {
   let products: Product[];
   try {
-    products = await listProductsLight();
+    const light = await listProductsLight();
+    const needsLegacyPhotos = light.some((p) => !p.imageThumb);
+    if (needsLegacyPhotos) {
+      // Fotos antiguas solo están en imageUrl: hay que traer el doc completo una vez
+      products = await listProductsFull();
+      void migrateLegacyPhotos(products);
+    } else {
+      products = light;
+    }
   } catch {
     products = await listProductsFull();
+    void migrateLegacyPhotos(products);
   }
   return activeOnly ? products.filter((p) => p.active) : products;
 }
