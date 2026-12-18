@@ -162,21 +162,25 @@ async function migrateLegacyPhotos(products: Product[]): Promise<void> {
 }
 
 export async function listProducts(activeOnly = false): Promise<Product[]> {
+  // Siempre lista liviana primero (con imageThumb). Nunca bloquea con docs pesados.
   let products: Product[];
   try {
-    const light = await listProductsLight();
-    const needsLegacyPhotos = light.some((p) => !p.imageThumb);
-    if (needsLegacyPhotos) {
-      // Fotos antiguas solo están en imageUrl: hay que traer el doc completo una vez
-      products = await listProductsFull();
-      void migrateLegacyPhotos(products);
-    } else {
-      products = light;
-    }
+    products = await listProductsLight();
   } catch {
     products = await listProductsFull();
-    void migrateLegacyPhotos(products);
   }
+
+  // Migración de fotos viejas en segundo plano (no retrasa la pantalla)
+  void (async () => {
+    if (!products.some((p) => !p.imageThumb)) return;
+    try {
+      const full = await listProductsFull();
+      await migrateLegacyPhotos(full);
+    } catch {
+      // ignore
+    }
+  })();
+
   return activeOnly ? products.filter((p) => p.active) : products;
 }
 
