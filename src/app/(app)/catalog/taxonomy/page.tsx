@@ -18,7 +18,8 @@ import type { CatalogAttribute, Category } from "@/lib/types";
 type Tab = "categories" | "color" | "size";
 
 export default function TaxonomyPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, canCharge, profile, loading } = useAuth();
+  const canEditCatalog = isAdmin || canCharge;
   const [tab, setTab] = useState<Tab>("categories");
   const [categories, setCategories] = useState<Category[]>([]);
   const [attributes, setAttributes] = useState<CatalogAttribute[]>([]);
@@ -47,11 +48,18 @@ export default function TaxonomyPage() {
     void refresh();
   }, [refresh]);
 
-  if (!isAdmin) {
+  if (loading) {
+    return <p className="px-5 pt-10 text-sm text-ink-muted">Cargando…</p>;
+  }
+
+  if (!canEditCatalog) {
     return (
-      <p className="px-5 pt-10 text-sm text-ink-muted">
-        Solo administradores pueden gestionar categorías y atributos.
-      </p>
+      <div className="px-5 pt-10 text-sm text-ink-muted">
+        <p>No puedes gestionar categorías con este usuario.</p>
+        <p className="mt-2">
+          Rol actual: <strong>{profile?.role ?? "sin rol"}</strong>.
+        </p>
+      </div>
     );
   }
 

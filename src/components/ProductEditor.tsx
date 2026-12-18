@@ -28,10 +28,11 @@ const fieldClass =
   "w-full rounded-2xl border border-line bg-bg-elevated px-4 py-3.5 outline-none ring-accent focus:ring-2";
 
 export function ProductEditor(props: Props) {
-  const { isAdmin } = useAuth();
+  const { loading, profile, isAdmin, canCharge } = useAuth();
   const router = useRouter();
   const existing = props.mode === "edit" ? props.product : null;
   const isCreate = props.mode === "create";
+  const canEditCatalog = isAdmin || canCharge;
 
   const [name, setName] = useState(existing?.name ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
@@ -92,11 +93,19 @@ export function ProductEditor(props: Props) {
       .catch(() => undefined);
   }, []);
 
-  if (!isAdmin) {
+  if (loading) {
+    return <p className="px-5 pt-10 text-sm text-ink-muted">Cargando…</p>;
+  }
+
+  if (!canEditCatalog) {
     return (
-      <p className="px-5 pt-10 text-sm text-ink-muted">
-        Solo administradores pueden editar el catálogo.
-      </p>
+      <div className="px-5 pt-10 text-sm text-ink-muted">
+        <p>Tu usuario no puede editar productos.</p>
+        <p className="mt-2">
+          Rol actual: <strong>{profile?.role ?? "sin rol"}</strong>. Debe ser{" "}
+          <strong>admin</strong> o <strong>cashier</strong> en Firestore → users.
+        </p>
+      </div>
     );
   }
 

@@ -42,17 +42,20 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      allow create, update: if isCashierOrAdmin();
+      allow delete: if isAdmin();
     }
 
     match /categories/{categoryId} {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      allow create, update: if isCashierOrAdmin();
+      allow delete: if isAdmin();
     }
 
     match /attributes/{attributeId} {
       allow read: if isStaff();
-      allow write: if isAdmin();
+      allow create, update: if isCashierOrAdmin();
+      allow delete: if isAdmin();
     }
 
     match /events/{eventId} {

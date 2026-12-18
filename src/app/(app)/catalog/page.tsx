@@ -9,7 +9,8 @@ import { listProducts } from "@/lib/products";
 import type { Category, Product } from "@/lib/types";
 
 export default function CatalogPage() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, canCharge } = useAuth();
+  const canEditCatalog = isAdmin || canCharge;
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [filterCategory, setFilterCategory] = useState("all");
@@ -45,20 +46,24 @@ export default function CatalogPage() {
           </p>
           <h1 className="mt-1 font-display text-4xl text-ink">Catálogo</h1>
         </div>
-        {isAdmin ? (
+        {canEditCatalog ? (
           <div className="flex flex-wrap justify-end gap-2">
-            <Link
-              href="/catalog/taxonomy"
-              className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
-            >
-              Clasificar
-            </Link>
-            <Link
-              href="/labels"
-              className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
-            >
-              Etiquetas
-            </Link>
+            {isAdmin ? (
+              <>
+                <Link
+                  href="/catalog/taxonomy"
+                  className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
+                >
+                  Clasificar
+                </Link>
+                <Link
+                  href="/labels"
+                  className="rounded-2xl bg-bg-elevated px-3 py-3 text-sm font-bold text-ink"
+                >
+                  Etiquetas
+                </Link>
+              </>
+            ) : null}
             <Link
               href="/catalog/new"
               className="rounded-2xl bg-accent px-4 py-3 text-sm font-bold text-white"
@@ -98,12 +103,12 @@ export default function CatalogPage() {
         <ul className="animate-rise grid gap-3 md:grid-cols-2">
           {filtered.map((p) => (
             <li key={p.id} className="min-w-0">
-              {isAdmin ? (
+              {canEditCatalog ? (
                 <Link
                   href={`/catalog/${p.id}`}
-                  className="flex h-full items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4"
+                  className="flex h-full items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4 active:scale-[0.99]"
                 >
-                  <ProductRow product={p} />
+                  <ProductRow product={p} showEditHint />
                 </Link>
               ) : (
                 <div className="flex h-full items-center justify-between gap-3 rounded-3xl border border-line bg-bg-elevated px-4 py-4">
@@ -146,7 +151,13 @@ function FilterChip({
   );
 }
 
-function ProductRow({ product }: { product: Product }) {
+function ProductRow({
+  product,
+  showEditHint = false,
+}: {
+  product: Product;
+  showEditHint?: boolean;
+}) {
   const deal = productDeal(product);
   const meta = [
     product.categoryName,
@@ -200,6 +211,11 @@ function ProductRow({ product }: { product: Product }) {
         {deal.hasSavings ? (
           <p className="text-[11px] font-semibold text-ink-muted">
             Ahorras {formatMoney(deal.savings)}
+          </p>
+        ) : null}
+        {showEditHint ? (
+          <p className="mt-2 text-[11px] font-bold uppercase tracking-wide text-accent">
+            Editar
           </p>
         ) : null}
       </div>
