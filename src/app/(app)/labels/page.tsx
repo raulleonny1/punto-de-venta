@@ -28,8 +28,9 @@ export default function LabelsPage() {
       .then((items) => {
         const withCode = items.filter((p) => Boolean(productCode(p)));
         setProducts(withCode);
+        // 0 por defecto: solo se imprimen los que marques (+), no se mezclan todos
         const initial: Record<string, number> = {};
-        for (const p of withCode) initial[p.id] = 1;
+        for (const p of withCode) initial[p.id] = 0;
         setSelected(initial);
       })
       .catch(() => setProducts([]))
@@ -88,7 +89,11 @@ export default function LabelsPage() {
           </p>
           <h1 className="mt-1 font-display text-4xl text-ink">Etiquetas</h1>
           <p className="mt-2 text-sm text-ink-muted">
-            Formato del ejemplo: 105×37 mm · 2×8 = 16 por hoja A4
+            Formato fijo: 105×37 mm · 2×8 = 16 por hoja A4
+          </p>
+          <p className="mt-2 rounded-2xl bg-accent-soft px-3 py-2 text-sm font-medium text-accent">
+            Solo se imprimen productos con cantidad mayor a 0. Así no se mezclan
+            con los que ya imprimiste.
           </p>
         </header>
 
@@ -105,11 +110,23 @@ export default function LabelsPage() {
             onClick={() => selectAll(0)}
             className="rounded-xl bg-bg-elevated px-3 py-2 text-sm font-semibold"
           >
-            Limpiar
+            Limpiar todo
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={() => {
+              if (labels.length === 0) return;
+              if (
+                !confirm(
+                  `Se van a imprimir ${labels.length} etiqueta(s) de ${
+                    new Set(labels.map((l) => l.id)).size
+                  } producto(s).\n\n¿Continuar?`,
+                )
+              ) {
+                return;
+              }
+              window.print();
+            }}
             disabled={labels.length === 0}
             className="rounded-xl bg-accent px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
           >
